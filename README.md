@@ -64,13 +64,25 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 > **Portable mode and updates:** the plugins folder lives under the versioned `app-x.y.z` directory.
 > After a Flow Launcher update moves to a new `app-*` folder, run `./install-links.ps1` again.
 
-## Reloading in Flow Launcher
+## Editing a linked plugin
 
-- **New plugin, or changes to `plugin.json`:** restart Flow Launcher (type `Restart Flow Launcher`
-  in Flow, or quit it from the tray and start it again).
-- **Refresh plugin data/caches:** type `Reload Plugin Data` in Flow Launcher and press Enter.
-- **Changes to `main.py`:** Python plugins are started fresh for each query, so edits usually apply
-  on the next keystroke.
+The junction makes Flow Launcher read the plugin straight from this repo, so there is nothing to
+copy or reinstall after an edit:
+
+| You change | Takes effect |
+| --- | --- |
+| `main.py` or `_shared/*.py` | On the next query, since Flow starts a fresh `python main.py` process for each one. (Not yet confirmed here: edit a `SubTitle` and retype the keyword to check.) |
+| `plugin.json` (keyword, name, ID) | After restarting Flow Launcher. It is read at startup. |
+| `Images/app.png` | Likely after a restart, since Flow preloads and caches images at startup. |
+| A new plugin folder | After `./install-links.ps1` and a restart. |
+
+To restart, type `Restart Flow Launcher` in Flow, or quit it from the tray and start it again.
+`Reload Plugin Data` refreshes plugin data without a full restart.
+
+- Flow runs whatever is checked out. If you switch to a branch with a half-finished plugin, that
+  is what `gb` runs.
+- A plugin that crashes doesn't show an error in Flow; it just returns no results. If a keyword
+  suddenly shows nothing, run the command-line test below to see the traceback.
 
 ## Testing a plugin from the command line
 
@@ -87,6 +99,13 @@ python GitBashOpener/main.py '{\"method\": \"query\", \"parameters\": [\"\"]}'
 ```
 
 It should print `{"result": [...]}` with no traceback.
+
+To also test the junction and the `_shared` import, run the plugin through its link in Flow's
+Plugins folder instead (portable mode shown):
+
+```powershell
+python "$env:LOCALAPPDATA\FlowLauncher\app-2.1.4\UserData\Plugins\GitBashOpener\main.py" '{\"method\": \"query\", \"parameters\": [\"\"]}'
+```
 
 ## Folder search (`gb`, `zd`, `gz`)
 
@@ -105,3 +124,9 @@ It should print `{"result": [...]}` with no traceback.
 
 `gb` runs `wt.exe -p "Git Bash" -d "<path>"`, so Windows Terminal needs a profile named exactly
 `Git Bash`. `zd` opens the folder with Zed's CLI, and `gz` does both.
+
+## TeamClaude server (`tcs`)
+
+Type `tcs` and press Enter. Flow only runs a result on Enter, but this plugin always returns that
+one result, so it is already selected. It opens a Windows Terminal tab with the `Command Prompt`
+profile and runs `cmd /k teamclaude server`, so the tab stays open after the server exits.
