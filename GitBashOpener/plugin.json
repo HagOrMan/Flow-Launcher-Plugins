@@ -1,0 +1,12 @@
+{
+  "ID": "1AEC45F1-8A0E-44FD-BEE8-B0F57B0EA807",
+  "ActionKeyword": "gb",
+  "Name": "Open in Git Bash",
+  "Description": "Search project directories and open them in Windows Terminal using the Git Bash profile.",
+  "Author": "Local",
+  "Version": "1.0.0",
+  "Language": "python",
+  "Website": "https://github.com",
+  "IcoPath": "Images\\app.png",
+  "ExecuteFileName": "main.py"
+}

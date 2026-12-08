@@ -1,0 +1,12 @@
+{
+  "ID": "00000000-0000-0000-0000-000000000000",
+  "ActionKeyword": "tpl",
+  "Name": "Template Plugin",
+  "Description": "Boilerplate Flow Launcher Python JSON-RPC plugin.",
+  "Author": "Local",
+  "Version": "1.0.0",
+  "Language": "python",
+  "Website": "https://github.com",
+  "IcoPath": "Images\\app.png",
+  "ExecuteFileName": "main.py"
+}
