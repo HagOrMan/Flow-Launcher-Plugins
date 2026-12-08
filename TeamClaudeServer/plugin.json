@@ -1,0 +1,12 @@
+{
+  "ID": "347D8907-1E37-498E-8736-1FAA92E7D653",
+  "ActionKeyword": "tcs",
+  "Name": "TeamClaude Server",
+  "Description": "Run `teamclaude server` in a Windows Terminal Command Prompt tab.",
+  "Author": "Local",
+  "Version": "1.0.0",
+  "Language": "python",
+  "Website": "https://github.com",
+  "IcoPath": "Images\\app.png",
+  "ExecuteFileName": "main.py"
+}

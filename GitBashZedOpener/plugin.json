@@ -1,0 +1,12 @@
+{
+  "ID": "C2AB9E54-7237-4FDD-8836-B817E01CCFE8",
+  "ActionKeyword": "gz",
+  "Name": "Open in Git Bash + Zed",
+  "Description": "Search project directories and open them in both Windows Terminal (Git Bash profile) and Zed.",
+  "Author": "Local",
+  "Version": "1.0.0",
+  "Language": "python",
+  "Website": "https://github.com",
+  "IcoPath": "Images\\app.png",
+  "ExecuteFileName": "main.py"
+}

@@ -7,6 +7,13 @@ junction so edits here take effect without copying files.
 | Plugin | Keyword | Description |
 | --- | --- | --- |
 | [GitBashOpener](GitBashOpener/) | `gb` | Search project folders and open them in Windows Terminal with the Git Bash profile. |
+| [ZedOpener](ZedOpener/) | `zd` | Same search; opens the folder in Zed. |
+| [GitBashZedOpener](GitBashZedOpener/) | `gz` | Same search; opens the folder in both Git Bash and Zed. |
+| [TeamClaudeServer](TeamClaudeServer/) | `tcs` | Runs `teamclaude server` in a Windows Terminal Command Prompt tab. |
+
+The three folder openers share their search code in [`_shared/dirsearch.py`](_shared/dirsearch.py).
+Each `main.py` resolves its junction back to this repo to import it, so these plugins only work
+when linked from the repo, not when copied out on their own.
 
 All plugins use Flow Launcher's Python JSON-RPC protocol and the Python standard library only,
 so they run under the Python configured in Flow Launcher with no `pip install`.
@@ -67,19 +74,34 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 
 ## Testing a plugin from the command line
 
+Git Bash or PowerShell 7.3+:
+
+```bash
+python GitBashOpener/main.py '{"method": "query", "parameters": [""]}'
+```
+
+Windows PowerShell 5.1 strips the inner quotes when calling a native program, so they must be escaped:
+
 ```powershell
 python GitBashOpener/main.py '{\"method\": \"query\", \"parameters\": [\"\"]}'
 ```
 
 It should print `{"result": [...]}` with no traceback.
 
-## GitBashOpener
+## Folder search (`gb`, `zd`, `gz`)
 
-- `gb` lists the folders directly inside `~/GitHub`, alphabetically.
-- `gb <text>` matches folder names up to two levels deep (case-insensitive substring, then fuzzy
-  subsequence), skipping hidden folders like `.git`.
-- `gb C:\Some\Folder` or `gb ~/Downloads`: an existing directory path is offered as the top result.
-- Enter runs `wt.exe -p "Git Bash" -d "<path>"`. Windows Terminal needs a profile named exactly
-  `Git Bash`.
+- With no text, lists the folders directly inside `~/GitHub`, alphabetically.
+- With text, matches folder names case-insensitively (substring first, then fuzzy subsequence)
+  across:
+  - every top-level folder in `~/GitHub`;
+  - the children of top-level folders that are **not** git repos (containers such as `worktrees`);
+  - the children of repos listed in `DESCEND_INTO` (currently `Undergrad-Course-Work`).
 
-Search roots are set in `SEARCH_ROOTS` at the top of `GitBashOpener/main.py`.
+  Nothing else inside a repo is searched, so `src`, `node_modules` and similar never show up.
+  Second-level results are titled `Parent / Child`. Hidden folders (`.git`, ...) are skipped.
+- An existing directory path (`C:\Some\Folder`, `~/Downloads`) is offered as the top result.
+
+`SEARCH_ROOTS` and `DESCEND_INTO` are at the top of `_shared/dirsearch.py`.
+
+`gb` runs `wt.exe -p "Git Bash" -d "<path>"`, so Windows Terminal needs a profile named exactly
+`Git Bash`. `zd` opens the folder with Zed's CLI, and `gz` does both.

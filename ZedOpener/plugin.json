@@ -1,0 +1,12 @@
+{
+  "ID": "6FA67BFA-E54B-41F9-A19E-0D58D296FE5D",
+  "ActionKeyword": "zd",
+  "Name": "Open in Zed",
+  "Description": "Search project directories and open them in Zed.",
+  "Author": "Local",
+  "Version": "1.0.0",
+  "Language": "python",
+  "Website": "https://github.com",
+  "IcoPath": "Images\\app.png",
+  "ExecuteFileName": "main.py"
+}
