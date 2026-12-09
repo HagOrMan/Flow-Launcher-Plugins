@@ -1,5 +1,5 @@
 {
-  "vercel_team": "",
+  "vercel_team": "kyles-projects-4bd277a4",
   "sites": [
     {
       "name": "kylehagerman.dev",
@@ -14,12 +14,14 @@
     {
       "name": "Oligomaster",
       "repo": "oligomaster-com",
-      "url": "https://oligomaster.com"
+      "url": "https://oligomaster.com",
+      "vercel": false
     },
     {
       "name": "McMaster Engineering Society",
       "repo": "MES-Website-App-Router",
       "url": "https://www.macengsociety.ca",
+      "vercel": false,
       "links": {
         "Room bookings": "https://www.macengsociety.ca/hatch-booking",
         "Admin bookings": "https://www.macengsociety.ca/hatch-admin"

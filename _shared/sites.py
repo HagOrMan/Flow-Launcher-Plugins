@@ -5,7 +5,9 @@ sites.json:
                  Empty means Vercel links go to the repo's GitHub Deployments page,
                  which lists each Vercel deployment with links into Vercel.
   "sites": [{"name", "repo" (folder name under ~/GitHub), "url" (live site, may be ""),
-             optional "vercel" (Vercel project name if it isn't the lowercased repo name),
+             optional "vercel" (Vercel project name if it isn't the lowercased repo name,
+                                or false to never show a Vercel link for this site),
+             optional "vercel_team" (overrides the top-level one, for another team's project),
              optional "links" ({"label": "url"}, shown in the context menu)}]
 
 Standard library only.
@@ -53,6 +55,8 @@ def site_for_repo(path, data):
 
 
 def deploys_to_vercel(path, site=None):
+    if site and site.get("vercel") is False:
+        return False
     if site and site.get("vercel"):
         return True
     if not path:
@@ -62,7 +66,7 @@ def deploys_to_vercel(path, site=None):
 
 def vercel_url(data, path=None, site=None):
     """Return the Vercel project page, or the GitHub Deployments page without a team slug."""
-    team = data["vercel_team"]
+    team = ((site or {}).get("vercel_team") or "").strip().strip("/") or data["vercel_team"]
     if team:
         project = (site or {}).get("vercel") or (site or {}).get("repo") or (
             os.path.basename(os.path.normpath(path)) if path else "")

@@ -5,8 +5,12 @@ Speaks Flow Launcher's Python JSON-RPC protocol. Standard library only.
 
 import json
 import os
-import subprocess
 import sys
+
+# Flow Launcher runs this file through a junction in its Plugins folder;
+# realpath resolves that back to the repo so ../_shared can be found.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "_shared"))
+import launch  # noqa: E402
 
 ICON = "Images\\app.png"
 WT_PROFILE = "Command Prompt"
@@ -31,18 +35,8 @@ def query(q):
 
 
 def run_server():
-    flags = 0
-    if os.name == "nt":
-        flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
     # /k keeps the tab open after the server exits so its output stays readable.
-    subprocess.Popen(
-        ["wt.exe", "-p", WT_PROFILE, "cmd", "/k"] + COMMAND,
-        creationflags=flags,
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        close_fds=True,
-    )
+    launch.launch_detached(["wt.exe", "-p", WT_PROFILE, "cmd", "/k"] + COMMAND)
 
 
 METHODS = {

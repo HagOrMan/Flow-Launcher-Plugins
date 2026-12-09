@@ -16,10 +16,11 @@ junction so edits here take effect without copying files.
 | [SiteLauncher](SiteLauncher/)         | `site`  | Opens the sites in `_shared/sites.json`, their Vercel deployments, GitHub repos or local checkouts.                                                  |
 | [DevCheatSheet](DevCheatSheet/)       | `cheat` | Searches the Markdown cheat sheets in `DevCheatSheet/sheets/` and your `~/bash_helpers` aliases; Enter copies the command.                           |
 
-The folder openers and the newer plugins share their search code in
-[`_shared/dirsearch.py`](_shared/dirsearch.py), and the newer plugins also share launch, git
-and site code in [`_shared/launch.py`](_shared/launch.py), `repoinfo.py` and `sites.py`. Each `main.py` resolves its junction back to this repo to
-import them, so these plugins only work when linked from the repo, not when copied out on their own.
+Shared code lives in [`_shared/`](_shared/): folder search (`dirsearch.py`), launching terminals
+and editors without console flashes (`launch.py`, used by every plugin), git queries
+(`repoinfo.py`) and the site list (`sites.py` + `sites.json`). Each `main.py` resolves its
+junction back to this repo to import them, so these plugins only work when linked from the repo,
+not when copied out on their own.
 
 All plugins use Flow Launcher's Python JSON-RPC protocol and the Python standard library only,
 so they run under the Python configured in Flow Launcher with no `pip install`.
@@ -171,7 +172,8 @@ the last fetch; nothing is fetched.
     `vercel` entry in `sites.json`). With `vercel_team` set in `sites.json` this opens
     `vercel.com/<team>/<project>`, where the project is the lowercased repo name unless the site
     sets `vercel`. Without it, it opens the repo's GitHub Deployments page, which links to each
-    Vercel deployment.
+    Vercel deployment. `"vercel": false` on a site hides the item (used for repos deployed
+    under someone else's Vercel team).
 
 ## Worktrees (`wt`)
 

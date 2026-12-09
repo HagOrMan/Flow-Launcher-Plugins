@@ -6,19 +6,15 @@ runs under whatever Python Flow Launcher is configured to use.
 
 import json
 import os
-import shutil
-import subprocess
 import sys
 
 # Flow Launcher runs this file through a junction in its Plugins folder;
 # realpath resolves that back to the repo so ../_shared can be found.
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "_shared"))
 import dirsearch  # noqa: E402
+import launch  # noqa: E402
 
 ICON = "Images\\app.png"
-WT_PROFILE = "Git Bash"
-# Zed's CLI; it hands the folder to the running Zed app (starting it if needed) and exits.
-ZED_CLI = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "Zed", "bin", "Zed.exe")
 
 
 def query(q):
@@ -38,39 +34,8 @@ def query(q):
     ]
 
 
-def _launch_detached(args):
-    flags = 0
-    if os.name == "nt":
-        flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
-    subprocess.Popen(
-        args,
-        creationflags=flags,
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        close_fds=True,
-    )
-
-
-def _zed_executable():
-    if os.path.isfile(ZED_CLI):
-        return ZED_CLI
-    return shutil.which("zed") or "zed"
-
-
 def open_both(path):
-    # Each launch is independent: a missing Zed must not stop Git Bash from opening.
-    errors = []
-    for args in (
-        ["wt.exe", "-p", WT_PROFILE, "-d", path],
-        [_zed_executable(), path],
-    ):
-        try:
-            _launch_detached(args)
-        except OSError as exc:
-            errors.append(exc)
-    if errors:
-        raise errors[0]
+    launch.open_git_bash_and_zed(path)
 
 
 METHODS = {
