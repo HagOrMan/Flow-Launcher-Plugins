@@ -1,4 +1,4 @@
-"""Draw the 128x128 RGBA app.png icons for RepoDashboard, DevCheatSheet and VSCodeOpener.
+"""Draw the 128x128 RGBA app.png icons for the plugins listed in ICONS.
 
 Usage (from anywhere):  python _tools/make_icons.py
 Overwrites <plugin>/Images/app.png. Standard library only (zlib, struct, math).
@@ -31,6 +31,25 @@ def rounded_rect(cx, cy, hx, hy, r):
 def circle(cx, cy, r):
     def sdf(x, y):
         return math.hypot(x - cx, y - cy) - r
+    return sdf
+
+
+def ring(cx, cy, r, width):
+    def sdf(x, y):
+        return abs(math.hypot(x - cx, y - cy) - r) - width / 2.0
+    return sdf
+
+
+def ellipse_ring(cx, cy, rx, ry, width):
+    # Distance to an ellipse outline, approximated by scaling the circle
+    # distance with the gradient length. Accurate enough at icon sizes.
+    def sdf(x, y):
+        dx, dy = (x - cx) / rx, (y - cy) / ry
+        k = math.hypot(dx, dy)
+        if k == 0:
+            return min(rx, ry) - width / 2.0
+        grad = math.hypot(dx / rx, dy / ry)
+        return abs((k - 1) * k / grad) - width / 2.0
     return sdf
 
 
@@ -165,10 +184,41 @@ def vscode_opener():
     ]
 
 
+def worktree_creator():
+    """A trunk splitting into two parallel branches, with a plus, on purple."""
+    fork = cubic((44, 60), (44, 74), (78, 66), (78, 84))
+    return [
+        (BACKGROUND, vertical_gradient("#8E5BE8", "#6136C2")),
+        (polyline([(44, 30), (44, 98)], 9), WHITE),
+        (polyline(fork, 9), WHITE),
+        (polyline([(78, 84), (78, 98)], 9), WHITE),
+        (circle(44, 30, 9), WHITE),
+        (circle(44, 98, 9), WHITE),
+        (circle(78, 98, 9), WHITE),
+        (polyline([(86, 30), (86, 52)], 7), WHITE),
+        (polyline([(75, 41), (97, 41)], 7), WHITE),
+    ]
+
+
+def site_launcher():
+    """A globe on green."""
+    stroke = 6
+    return [
+        (BACKGROUND, vertical_gradient("#2EB872", "#1B8A52")),
+        (ring(64, 64, 34, stroke), WHITE),
+        (ellipse_ring(64, 64, 15, 34, stroke), WHITE),
+        (polyline([(30, 64), (98, 64)], stroke), WHITE),
+        (polyline([(37, 47), (91, 47)], stroke), WHITE),
+        (polyline([(37, 81), (91, 81)], stroke), WHITE),
+    ]
+
+
 ICONS = {
     "RepoDashboard": repo_dashboard,
     "DevCheatSheet": dev_cheat_sheet,
     "VSCodeOpener": vscode_opener,
+    "WorktreeCreator": worktree_creator,
+    "SiteLauncher": site_launcher,
 }
 
 

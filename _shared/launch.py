@@ -8,6 +8,8 @@ import shutil
 import subprocess
 
 WT_PROFILE = "Git Bash"
+# The Windows Terminal "Git Bash" profile's commandline is `"<GIT_BASH>" -i -l`.
+GIT_BASH = os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), "Git", "bin", "bash.exe")
 _LOCAL = os.environ.get("LOCALAPPDATA", "")
 # Zed's CLI; it hands the path to the running Zed app (starting it if needed) and exits.
 ZED_CLI = os.path.join(_LOCAL, "Programs", "Zed", "bin", "Zed.exe")
@@ -53,6 +55,17 @@ def vscode_executable():
 
 def open_git_bash(path):
     launch_detached(["wt.exe", "-p", WT_PROFILE, "-d", path])
+
+
+def run_in_git_bash(path, script, args=()):
+    """Open a Git Bash tab in path that runs script with ~/.bashrc loaded.
+
+    args become $1, $2, ... in script. Keep ';' out of script: wt.exe uses it
+    to separate its own subcommands, so don't rely on it reaching bash.
+    """
+    launch_detached(
+        ["wt.exe", "-p", WT_PROFILE, "-d", path, GIT_BASH, "-i", "-l", "-c", script, "bash"] + list(args)
+    )
 
 
 def open_zed(path):

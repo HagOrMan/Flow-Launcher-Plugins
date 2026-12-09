@@ -1,0 +1,12 @@
+{
+  "ID": "F727A306-CDD5-44DD-9399-CEA66E6BA87C",
+  "ActionKeyword": "site",
+  "Name": "Site Launcher",
+  "Description": "Open your deployed sites, their Vercel deployments, GitHub repos, or local checkouts.",
+  "Author": "Local",
+  "Version": "1.0.0",
+  "Language": "python",
+  "Website": "https://github.com",
+  "IcoPath": "Images\\app.png",
+  "ExecuteFileName": "main.py"
+}

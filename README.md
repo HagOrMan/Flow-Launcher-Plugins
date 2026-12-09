@@ -4,19 +4,21 @@ A monorepo of personal [Flow Launcher](https://www.flowlauncher.com/) plugins. E
 folder with a `plugin.json` is one plugin, linked into Flow Launcher with an NTFS directory
 junction so edits here take effect without copying files.
 
-| Plugin | Keyword | Description |
-| --- | --- | --- |
-| [GitBashOpener](GitBashOpener/) | `gb` | Search project folders and open them in Windows Terminal with the Git Bash profile. |
-| [ZedOpener](ZedOpener/) | `zd` | Same search; opens the folder in Zed. |
-| [GitBashZedOpener](GitBashZedOpener/) | `gz` | Same search; opens the folder in both Git Bash and Zed. |
-| [VSCodeOpener](VSCodeOpener/) | `code` | Same search; opens the folder in VS Code. |
-| [TeamClaudeServer](TeamClaudeServer/) | `tcs` | Runs `teamclaude server` in a Windows Terminal Command Prompt tab. |
-| [RepoDashboard](RepoDashboard/) | `repo` | Lists git repos with branch and uncommitted-change count; opens them in Git Bash + Zed, or (context menu) Git Bash, Zed, VS Code or the GitHub page. |
-| [DevCheatSheet](DevCheatSheet/) | `cheat` | Searches the Markdown cheat sheets in `DevCheatSheet/sheets/` and your `~/bash_helpers` aliases; Enter copies the command. |
+| Plugin                                | Keyword | Description                                                                                                                                          |
+| ------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [GitBashOpener](GitBashOpener/)       | `gb`    | Search project folders and open them in Windows Terminal with the Git Bash profile.                                                                  |
+| [ZedOpener](ZedOpener/)               | `zd`    | Same search; opens the folder in Zed.                                                                                                                |
+| [GitBashZedOpener](GitBashZedOpener/) | `gz`    | Same search; opens the folder in both Git Bash and Zed.                                                                                              |
+| [VSCodeOpener](VSCodeOpener/)         | `code`  | Same search; opens the folder in VS Code.                                                                                                            |
+| [TeamClaudeServer](TeamClaudeServer/) | `tcs`   | Runs `teamclaude server` in a Windows Terminal Command Prompt tab.                                                                                   |
+| [RepoDashboard](RepoDashboard/)       | `repo`  | Lists git repos with branch and uncommitted-change count; opens them in Git Bash + Zed, or (context menu) Git Bash, Zed, VS Code or the GitHub page. |
+| [WorktreeCreator](WorktreeCreator/)   | `wt`    | `wt <repo> <feature>` runs your `wt` bash function for that repo in a new Git Bash tab.                                                              |
+| [SiteLauncher](SiteLauncher/)         | `site`  | Opens the sites in `_shared/sites.json`, their Vercel deployments, GitHub repos or local checkouts.                                                  |
+| [DevCheatSheet](DevCheatSheet/)       | `cheat` | Searches the Markdown cheat sheets in `DevCheatSheet/sheets/` and your `~/bash_helpers` aliases; Enter copies the command.                           |
 
-The folder openers and RepoDashboard share their search code in
-[`_shared/dirsearch.py`](_shared/dirsearch.py), and the newer plugins share their launch code in
-[`_shared/launch.py`](_shared/launch.py). Each `main.py` resolves its junction back to this repo to
+The folder openers and the newer plugins share their search code in
+[`_shared/dirsearch.py`](_shared/dirsearch.py), and the newer plugins also share launch, git
+and site code in [`_shared/launch.py`](_shared/launch.py), `repoinfo.py` and `sites.py`. Each `main.py` resolves its junction back to this repo to
 import them, so these plugins only work when linked from the repo, not when copied out on their own.
 
 All plugins use Flow Launcher's Python JSON-RPC protocol and the Python standard library only,
@@ -52,6 +54,12 @@ so they run under the Python configured in Flow Launcher with no `pip install`.
 ./install-links.ps1
 ```
 
+Or in bash
+
+```bash
+powershell -ExecutionPolicy Bypass -File ./install-links.ps1
+```
+
 The script finds every top-level folder except `_template` and `.git` that contains a
 `plugin.json` and creates a junction for it in Flow Launcher's user plugins folder:
 
@@ -75,12 +83,12 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 The junction makes Flow Launcher read the plugin straight from this repo, so there is nothing to
 copy or reinstall after an edit:
 
-| You change | Takes effect |
-| --- | --- |
-| `main.py` or `_shared/*.py` | On the next query, since Flow starts a fresh `python main.py` process for each one. (Not yet confirmed here: edit a `SubTitle` and retype the keyword to check.) |
-| `plugin.json` (keyword, name, ID) | After restarting Flow Launcher. It is read at startup. |
-| `Images/app.png` | Likely after a restart, since Flow preloads and caches images at startup. |
-| A new plugin folder | After `./install-links.ps1` and a restart. |
+| You change                        | Takes effect                                                                                                                                                     |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `main.py` or `_shared/*.py`       | On the next query, since Flow starts a fresh `python main.py` process for each one. (Not yet confirmed here: edit a `SubTitle` and retype the keyword to check.) |
+| `plugin.json` (keyword, name, ID) | After restarting Flow Launcher. It is read at startup.                                                                                                           |
+| `Images/app.png`                  | Likely after a restart, since Flow preloads and caches images at startup.                                                                                        |
+| A new plugin folder               | After `./install-links.ps1` and a restart.                                                                                                                       |
 
 To restart, type `Restart Flow Launcher` in Flow, or quit it from the tray and start it again.
 `Reload Plugin Data` refreshes plugin data without a full restart.
@@ -128,17 +136,16 @@ python "$env:LOCALAPPDATA\FlowLauncher\app-2.1.4\UserData\Plugins\GitBashOpener\
 
 ## Folder search (`gb`, `zd`, `gz`, `code`)
 
-Searches `~/GitHub`, plus `~/Projects` if it exists.
-
-- With no text, lists the folders directly inside those roots, alphabetically.
+- With no text, lists the folders directly inside `~/GitHub`, alphabetically.
 - With text, matches folder names case-insensitively (substring first, then fuzzy subsequence)
   across:
-  - every top-level folder in the roots;
+  - every top-level folder in `~/GitHub`;
   - the children of top-level folders that are **not** git repos (containers such as `worktrees`);
   - the children of repos listed in `DESCEND_INTO` (currently `Undergrad-Course-Work`).
 
   Nothing else inside a repo is searched, so `src`, `node_modules` and similar never show up.
   Second-level results are titled `Parent / Child`. Hidden folders (`.git`, ...) are skipped.
+
 - An existing directory path (`C:\Some\Folder`, `~/Downloads`) is offered as the top result.
 
 `SEARCH_ROOTS` and `DESCEND_INTO` are at the top of `_shared/dirsearch.py`.
@@ -157,7 +164,32 @@ the last fetch; nothing is fetched.
 
 - **Enter**: open in Git Bash + Zed (same as `gz`).
 - **Right Arrow**: Git Bash + Zed, Git Bash, Zed, VS Code, or Open Remote URL (the `origin`
-  remote turned into an `https://` URL; shows "No 'origin' remote" if there isn't one).
+  remote turned into an `https://` URL; shows "No 'origin' remote" if there isn't one). Then,
+  when they apply:
+  - **Open Live Site**, if the repo has a `url` in `_shared/sites.json`.
+  - **Open Vercel Deployments**, if the repo has a `vercel.json` or `next.config.*` (or a
+    `vercel` entry in `sites.json`). With `vercel_team` set in `sites.json` this opens
+    `vercel.com/<team>/<project>`, where the project is the lowercased repo name unless the site
+    sets `vercel`. Without it, it opens the repo's GitHub Deployments page, which links to each
+    Vercel deployment.
+
+## Worktrees (`wt`)
+
+`wt <repo> <feature name>`: the first word searches repos (main checkouts only), the rest is the
+feature name, previewed as `~/GitHub/worktrees/<repo>-<slug>` with the same slug rules as the
+bash function. Enter opens a Windows Terminal tab in the repo and runs
+`bash -i -l -c 'wt <slug> ...'`, so everything comes from `~/bash_helpers/worktrees.bashrc`.
+The tab stays open afterwards, in the new worktree if it worked. Right Arrow adds
+`--no-code` / `--no-install` variants. If the worktree already exists, Enter opens it in
+Git Bash + Zed instead.
+
+## Sites (`site`)
+
+Lists the sites in [`_shared/sites.json`](_shared/sites.json), in file order, searchable by
+name, repo or domain. Enter opens the live URL, or the Vercel deployments link if there is no
+`url` yet. Right Arrow: live site, any extra `links`, Vercel deployments, GitHub repo, and the
+local checkout in Git Bash + Zed. The file format is at the top of
+[`_shared/sites.py`](_shared/sites.py).
 
 ## Cheat sheet (`cheat`)
 
@@ -176,8 +208,8 @@ The sheet format is described in [`DevCheatSheet/sheets/README.md`](DevCheatShee
 
 ## Icons
 
-`python _tools/make_icons.py` redraws `Images/app.png` for RepoDashboard, DevCheatSheet and
-VSCodeOpener (128x128 RGBA, standard library only).
+`python _tools/make_icons.py` redraws `Images/app.png` for RepoDashboard, DevCheatSheet,
+VSCodeOpener, WorktreeCreator and SiteLauncher (128x128 RGBA, standard library only).
 
 ## TeamClaude server (`tcs`)
 

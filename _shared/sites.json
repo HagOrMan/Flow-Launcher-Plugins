@@ -1,0 +1,54 @@
+{
+  "vercel_team": "",
+  "sites": [
+    {
+      "name": "kylehagerman.dev",
+      "repo": "personal-website",
+      "url": "https://www.kylehagerman.dev"
+    },
+    {
+      "name": "Avalon - The Intern Court",
+      "repo": "avalon-intern-court-plus",
+      "url": "https://avalon-online.kylehagerman.dev"
+    },
+    {
+      "name": "Oligomaster",
+      "repo": "oligomaster-com",
+      "url": "https://oligomaster.com"
+    },
+    {
+      "name": "McMaster Engineering Society",
+      "repo": "MES-Website-App-Router",
+      "url": "https://www.macengsociety.ca",
+      "links": {
+        "Room bookings": "https://www.macengsociety.ca/hatch-booking",
+        "Admin bookings": "https://www.macengsociety.ca/hatch-admin"
+      }
+    },
+    {
+      "name": "Capstone Decision Log",
+      "repo": "Capstone-Design-History-File",
+      "url": "https://kubs-engineering-inc.github.io/Capstone-Design-History-File/decision_log_graph.html"
+    },
+    {
+      "name": "Finance Tracker",
+      "repo": "Finance-Tracker",
+      "url": "https://spending.kylehagerman.dev/"
+    },
+    {
+      "name": "Job Application Tracker",
+      "repo": "Job-Application-Tracker",
+      "url": "https://jobs.kylehagerman.dev/"
+    },
+    {
+      "name": "Tide (Relationship Builder)",
+      "repo": "Relationship-Builder",
+      "url": "https://relationships.kylehagerman.dev/"
+    },
+    {
+      "name": "Grad Trip Planner",
+      "repo": "Grad-Trip-Planner",
+      "url": "https://grad-planner.kylehagerman.dev/"
+    }
+  ]
+}

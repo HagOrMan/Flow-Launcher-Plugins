@@ -10,10 +10,8 @@ Standard library only.
 
 import os
 
-# Roots that don't exist are skipped.
 SEARCH_ROOTS = [
     os.path.join(os.path.expanduser("~"), "GitHub"),
-    os.path.join(os.path.expanduser("~"), "Projects"),
 ]
 
 # Repos whose immediate subfolders are also projects. Matched case-insensitively.

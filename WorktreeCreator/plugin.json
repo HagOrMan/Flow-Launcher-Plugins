@@ -1,0 +1,12 @@
+{
+  "ID": "BECA39A1-DA5D-452E-BD8C-B6694B946EFE",
+  "ActionKeyword": "wt",
+  "Name": "Create Worktree",
+  "Description": "Pick a repo and a feature name; runs your `wt` bash function in a new Git Bash tab.",
+  "Author": "Local",
+  "Version": "1.0.0",
+  "Language": "python",
+  "Website": "https://github.com",
+  "IcoPath": "Images\\app.png",
+  "ExecuteFileName": "main.py"
+}
