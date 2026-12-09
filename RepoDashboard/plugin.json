@@ -1,0 +1,12 @@
+{
+  "ID": "6A170E95-2814-4B35-8BEF-E83D902F7AEE",
+  "ActionKeyword": "repo",
+  "Name": "Repo Dashboard",
+  "Description": "Inspect local Git repositories and launch Zed, Git Bash, VS Code, or the remote GitHub URL.",
+  "Author": "Local",
+  "Version": "1.0.0",
+  "Language": "python",
+  "Website": "https://github.com",
+  "IcoPath": "Images\\app.png",
+  "ExecuteFileName": "main.py"
+}

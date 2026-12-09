@@ -9,11 +9,15 @@ junction so edits here take effect without copying files.
 | [GitBashOpener](GitBashOpener/) | `gb` | Search project folders and open them in Windows Terminal with the Git Bash profile. |
 | [ZedOpener](ZedOpener/) | `zd` | Same search; opens the folder in Zed. |
 | [GitBashZedOpener](GitBashZedOpener/) | `gz` | Same search; opens the folder in both Git Bash and Zed. |
+| [VSCodeOpener](VSCodeOpener/) | `code` | Same search; opens the folder in VS Code. |
 | [TeamClaudeServer](TeamClaudeServer/) | `tcs` | Runs `teamclaude server` in a Windows Terminal Command Prompt tab. |
+| [RepoDashboard](RepoDashboard/) | `repo` | Lists git repos with branch and uncommitted-change count; opens them in Git Bash + Zed, or (context menu) Git Bash, Zed, VS Code or the GitHub page. |
+| [DevCheatSheet](DevCheatSheet/) | `cheat` | Searches the Markdown cheat sheets in `DevCheatSheet/sheets/` and your `~/bash_helpers` aliases; Enter copies the command. |
 
-The three folder openers share their search code in [`_shared/dirsearch.py`](_shared/dirsearch.py).
-Each `main.py` resolves its junction back to this repo to import it, so these plugins only work
-when linked from the repo, not when copied out on their own.
+The folder openers and RepoDashboard share their search code in
+[`_shared/dirsearch.py`](_shared/dirsearch.py), and the newer plugins share their launch code in
+[`_shared/launch.py`](_shared/launch.py). Each `main.py` resolves its junction back to this repo to
+import them, so these plugins only work when linked from the repo, not when copied out on their own.
 
 All plugins use Flow Launcher's Python JSON-RPC protocol and the Python standard library only,
 so they run under the Python configured in Flow Launcher with no `pip install`.
@@ -36,7 +40,9 @@ so they run under the Python configured in Flow Launcher with no `pip install`.
    Paste the result into `"ID"` in `MyNewPlugin/plugin.json`.
 
 3. Edit `plugin.json` (`Name`, `ActionKeyword`, `Description`, ...), replace `Images/app.png`,
-   and implement `query()` plus any action methods in `main.py`.
+   and implement `query()` plus any action methods in `main.py`. For a context menu (Right Arrow
+   on a result), give results a `ContextData` value and return the menu items from
+   `context_menu(data)`; the template shows both.
 
 4. Run `./install-links.ps1` (below) and restart Flow Launcher.
 
@@ -100,6 +106,19 @@ python GitBashOpener/main.py '{\"method\": \"query\", \"parameters\": [\"\"]}'
 
 It should print `{"result": [...]}` with no traceback.
 
+`context_menu` is called the same way, with the result's `ContextData` as the one parameter
+(Git Bash):
+
+```bash
+python RepoDashboard/main.py '{"method": "context_menu", "parameters": ["C:\\Users\\me\\GitHub\\Some-Repo"]}'
+python DevCheatSheet/main.py '{"method": "query", "parameters": ["docker prune"]}'
+python DevCheatSheet/main.py '{"method": "context_menu", "parameters": [["docker system prune", "C:\\path\\to\\docker.md", 12, null]]}'
+```
+
+Pipe any of these into `python -m json.tool` to check the output is valid JSON. Console-window
+flashes only happen when Flow (which has no console) runs the plugin, so check those by using the
+keyword in Flow itself, not from a terminal.
+
 To also test the junction and the `_shared` import, run the plugin through its link in Flow's
 Plugins folder instead (portable mode shown):
 
@@ -107,12 +126,14 @@ Plugins folder instead (portable mode shown):
 python "$env:LOCALAPPDATA\FlowLauncher\app-2.1.4\UserData\Plugins\GitBashOpener\main.py" '{\"method\": \"query\", \"parameters\": [\"\"]}'
 ```
 
-## Folder search (`gb`, `zd`, `gz`)
+## Folder search (`gb`, `zd`, `gz`, `code`)
 
-- With no text, lists the folders directly inside `~/GitHub`, alphabetically.
+Searches `~/GitHub`, plus `~/Projects` if it exists.
+
+- With no text, lists the folders directly inside those roots, alphabetically.
 - With text, matches folder names case-insensitively (substring first, then fuzzy subsequence)
   across:
-  - every top-level folder in `~/GitHub`;
+  - every top-level folder in the roots;
   - the children of top-level folders that are **not** git repos (containers such as `worktrees`);
   - the children of repos listed in `DESCEND_INTO` (currently `Undergrad-Course-Work`).
 
@@ -123,7 +144,40 @@ python "$env:LOCALAPPDATA\FlowLauncher\app-2.1.4\UserData\Plugins\GitBashOpener\
 `SEARCH_ROOTS` and `DESCEND_INTO` are at the top of `_shared/dirsearch.py`.
 
 `gb` runs `wt.exe -p "Git Bash" -d "<path>"`, so Windows Terminal needs a profile named exactly
-`Git Bash`. `zd` opens the folder with Zed's CLI, and `gz` does both.
+`Git Bash`. `zd` opens the folder with Zed's CLI, and `gz` does both. `code` starts VS Code's
+`Code.exe` directly (falling back to `code` on PATH), which reuses an open VS Code window.
+
+## Repo dashboard (`repo`)
+
+Same search as above, but only git repos are listed, and an empty query lists every repo
+(nested ones like `worktrees / ...` included), alphabetically. Each result's subtitle is
+`branch [↑ahead ↓behind] • N uncommitted changes | clean • path`, from one
+`git status --porcelain=v2 --branch` per repo, run in parallel. Ahead/behind compare against
+the last fetch; nothing is fetched.
+
+- **Enter**: open in Git Bash + Zed (same as `gz`).
+- **Right Arrow**: Git Bash + Zed, Git Bash, Zed, VS Code, or Open Remote URL (the `origin`
+  remote turned into an `https://` URL; shows "No 'origin' remote" if there isn't one).
+
+## Cheat sheet (`cheat`)
+
+- `cheat` alone lists the topics; Enter on one fills in `cheat <topic> `.
+- `cheat docker prune`: if the first word names a topic (a sheet's file name or any
+  dash-separated part of it, like `python` or `conda`), only that topic is searched. If that
+  finds nothing, all topics are searched instead.
+- `cheat alias` (or `helpers`) lists every alias and function in `~/bash_helpers/*.bashrc` and
+  `~/.bashrc`, read straight from those files with their comments as descriptions. Typing an
+  alias name exactly (`cheat gpshn`) puts it first. `cheat git` includes the git aliases.
+- **Enter** copies the command (for an alias, the alias name).
+- **Right Arrow**: Copy Command, Copy Expanded Command (aliases only), and Open Sheet in Zed,
+  which opens the `.md` or `.bashrc` file at that entry's line.
+
+The sheet format is described in [`DevCheatSheet/sheets/README.md`](DevCheatSheet/sheets/README.md).
+
+## Icons
+
+`python _tools/make_icons.py` redraws `Images/app.png` for RepoDashboard, DevCheatSheet and
+VSCodeOpener (128x128 RGBA, standard library only).
 
 ## TeamClaude server (`tcs`)
 

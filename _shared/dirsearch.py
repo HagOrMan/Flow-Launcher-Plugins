@@ -10,8 +10,10 @@ Standard library only.
 
 import os
 
+# Roots that don't exist are skipped.
 SEARCH_ROOTS = [
     os.path.join(os.path.expanduser("~"), "GitHub"),
+    os.path.join(os.path.expanduser("~"), "Projects"),
 ]
 
 # Repos whose immediate subfolders are also projects. Matched case-insensitively.
@@ -42,7 +44,7 @@ def _subdirs(path):
         return
 
 
-def _is_repo(path):
+def is_repo(path):
     # .git is a directory in a normal clone and a file in a worktree or submodule.
     return os.path.exists(os.path.join(path, ".git"))
 
@@ -51,7 +53,7 @@ def _candidates(root):
     """Yield (title, name, full_path, nested) for every folder offered as a project under root."""
     for name, path in _subdirs(root):
         yield name, name, path, False
-        if name.lower() in DESCEND_INTO or not _is_repo(path):
+        if name.lower() in DESCEND_INTO or not is_repo(path):
             for child, child_path in _subdirs(path):
                 yield name + " / " + child, child, child_path, True
 
@@ -143,5 +145,50 @@ def search(q):
     for score, title, path in scored:
         add(title, path, score)
         if len(found) >= MAX_RESULTS:
+            break
+    return found
+
+
+def search_repos(q):
+    """Return [(title, full_path, score)] for git repos only, best first.
+
+    Searches the same folders as search(). Unlike search(), an empty q lists
+    every repo, nested ones included, alphabetically by title, and is not
+    capped at MAX_RESULTS.
+    """
+    q = (q or "").strip()
+    found = []
+    seen = set()
+
+    def add(title, path, score):
+        key = os.path.normcase(path)
+        if key not in seen:
+            seen.add(key)
+            found.append((title, path, score))
+
+    direct = as_directory(q)
+    if direct and is_repo(direct):
+        add(os.path.basename(direct) or direct, direct, 10000)
+
+    scored = []
+    for root in SEARCH_ROOTS:
+        if not os.path.isdir(root):
+            continue
+        for title, name, path, nested in _candidates(root):
+            if not is_repo(path):
+                continue
+            if not q:
+                scored.append((0, title, path))
+                continue
+            score = match_score(q, name)
+            if score:
+                if nested:
+                    score -= NESTED_PENALTY
+                scored.append((score, title, path))
+    scored.sort(key=lambda s: (-s[0], s[1].lower()))
+
+    for score, title, path in scored:
+        add(title, path, score)
+        if q and len(found) >= MAX_RESULTS:
             break
     return found

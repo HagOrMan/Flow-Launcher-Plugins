@@ -1,0 +1,12 @@
+{
+  "ID": "0790691E-A25A-40BD-A105-88F22F5F7082",
+  "ActionKeyword": "code",
+  "Name": "Open in VS Code",
+  "Description": "Search project directories and open them in Visual Studio Code.",
+  "Author": "Local",
+  "Version": "1.0.0",
+  "Language": "python",
+  "Website": "https://github.com",
+  "IcoPath": "Images\\app.png",
+  "ExecuteFileName": "main.py"
+}

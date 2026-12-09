@@ -1,0 +1,12 @@
+{
+  "ID": "B01EEF8F-8EAC-4C22-8B8F-259CDFFB3382",
+  "ActionKeyword": "cheat",
+  "Name": "Dev Cheat Sheet",
+  "Description": "Search personal CLI cheat sheets and copy commands directly to clipboard.",
+  "Author": "Local",
+  "Version": "1.0.0",
+  "Language": "python",
+  "Website": "https://github.com",
+  "IcoPath": "Images\\app.png",
+  "ExecuteFileName": "main.py"
+}
