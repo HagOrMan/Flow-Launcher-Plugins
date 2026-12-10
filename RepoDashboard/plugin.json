@@ -5,7 +5,7 @@
   "Description": "Inspect local Git repositories and launch Zed, Git Bash, VS Code, or the remote GitHub URL.",
   "Author": "Local",
   "Version": "1.0.0",
-  "Language": "python",
+  "Language": "python_v2",
   "Website": "https://github.com",
   "IcoPath": "Images\\app.png",
   "ExecuteFileName": "main.py"

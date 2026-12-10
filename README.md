@@ -18,8 +18,10 @@ junction so edits here take effect without copying files.
 
 Shared code lives in [`_shared/`](_shared/): folder search (`dirsearch.py`), launching terminals
 and editors without console flashes (`launch.py`, used by every plugin), git queries
-(`repoinfo.py`), the git-status preview used by `repo`, `wt` and `site` (`repopreview.py`) and
-the site list (`sites.py` + `sites.json`). Each `main.py` resolves its
+(`repoinfo.py`), the git-status preview used by `repo`, `wt` and `site` (`repopreview.py`), the
+persistent-process protocol used by `repo` (`flowrpc.py`) and the site list (`sites.py` +
+`sites.json`). Plans for a C# version of `repo` are in [`docs/`](docs/csharp-migration.md).
+Each `main.py` resolves its
 junction back to this repo to import them, so these plugins only work when linked from the repo,
 not when copied out on their own.
 
@@ -164,16 +166,40 @@ subtitle is `branch [↑ahead ↓behind] • N uncommitted changes | clean • p
 `git status --porcelain=v2 --branch` per repo, run in parallel; the rest show only their path.
 Ahead/behind compare against the last fetch; nothing is fetched.
 
-**F1** opens the preview pane: a colour card with branch and sync state, conflicted / staged /
-modified / untracked counts, last commit, fetch age, stashes and the changed files. Once you
+**F1** opens the preview pane: a colour card with branch and sync state, staged / modified /
+untracked counts, last commit, fetch age, stashes and the changed files. Once you
 type a search (`repo a`, not bare `repo`), it also shows line counts (`git diff HEAD --numstat`)
 and the last commit, at two more git calls per repo.
 
 Settings (Flow → Settings → Plugins → Repo Dashboard, from `RepoDashboard/SettingsTemplate.yaml`):
 
 - **Results with git status** (default 5): how many of the top results run git. 0 turns git off.
+- **Reuse git results for** (default 10 s): a repo's status is reused for this long instead of
+  running git again. 0 always re-runs git.
 - **Preview style**: `image` (the card, an SVG written to `%TEMP%\flow-repo-preview`) or `text`
   (plain text under the title).
+
+### Persistent process (`python_v2`)
+
+Unlike the other plugins, `repo` is `"Language": "python_v2"` in its `plugin.json`: Flow starts
+one `pythonw.exe` for it and keeps it running, talking JSON-RPC over stdin/stdout
+([`_shared/flowrpc.py`](_shared/flowrpc.py)). That skips Python's startup on every keystroke and
+lets git results be reused between keystrokes.
+
+- **Code changes need a Flow restart.** Edits to `RepoDashboard/` or `_shared/` are not picked
+  up by the running process. (Flow 2.1.4's "reload plugin data" most likely does not restart a
+  v2 plugin correctly; restart Flow instead.)
+- **Errors** go to `%TEMP%\flow-repo-dashboard.log`, since Flow does not show a v2 plugin's stderr.
+- **Fallback:** set `"Language": "python"` in `RepoDashboard/plugin.json` and restart Flow to go
+  back to one process per keystroke. `main.py` supports both.
+- **From the command line:** `python RepoDashboard/main.py '{"method":"query","parameters":["flow"]}'`
+  runs the per-keystroke mode. To exercise the persistent mode, pipe it one request per line:
+
+  ```bash
+  printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' \
+    '{"jsonrpc":"2.0","id":2,"method":"query","params":[{"search":"flow"},{}]}' \
+    '{"jsonrpc":"2.0","id":3,"method":"close"}' | python RepoDashboard/main.py
+  ```
 
 - **Enter**: open in Git Bash + Zed (same as `gz`).
 - **Right Arrow**: Git Bash + Zed, Git Bash, Zed, VS Code, or Open Remote URL (the `origin`

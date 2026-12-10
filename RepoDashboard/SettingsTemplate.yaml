@@ -5,6 +5,12 @@ body:
       label: Results with git status
       description: Only this many of the top results run git (status, plus line counts and last commit once you type a search). Lower is faster; 0 turns git off.
       defaultValue: "5"
+  - type: input
+    attributes:
+      name: cache_seconds
+      label: Reuse git results for (seconds)
+      description: A repo's status is reused for this long instead of running git again, so later keystrokes are instant. Lower means fresher; 0 always re-runs git.
+      defaultValue: "10"
   - type: dropdown
     attributes:
       name: preview_style

@@ -365,7 +365,10 @@ def write_card(svg):
     """
     name = hashlib.sha1(svg.encode("utf-8")).hexdigest()[:16] + ".svg"
     path = os.path.join(CARD_DIR, name)
-    if not os.path.exists(path):
+    if os.path.exists(path):
+        # Mark it as used, or prune_cards() could delete a card that is still being shown.
+        os.utime(path)
+    else:
         os.makedirs(CARD_DIR, exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:
             f.write(svg)
