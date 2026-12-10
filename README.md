@@ -4,21 +4,22 @@ A monorepo of personal [Flow Launcher](https://www.flowlauncher.com/) plugins. E
 folder with a `plugin.json` is one plugin, linked into Flow Launcher with an NTFS directory
 junction so edits here take effect without copying files.
 
-| Plugin                                | Keyword | Description                                                                                                                                          |
-| ------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [GitBashOpener](GitBashOpener/)       | `gb`    | Search project folders and open them in Windows Terminal with the Git Bash profile.                                                                  |
-| [ZedOpener](ZedOpener/)               | `zd`    | Same search; opens the folder in Zed.                                                                                                                |
-| [GitBashZedOpener](GitBashZedOpener/) | `gz`    | Same search; opens the folder in both Git Bash and Zed.                                                                                              |
-| [VSCodeOpener](VSCodeOpener/)         | `code`  | Same search; opens the folder in VS Code.                                                                                                            |
-| [TeamClaudeServer](TeamClaudeServer/) | `tcs`   | Runs `teamclaude server` in a Windows Terminal Command Prompt tab.                                                                                   |
-| [RepoDashboard](RepoDashboard/)       | `repo`  | Lists git repos with branch and uncommitted-change count; opens them in Git Bash + Zed, or (context menu) Git Bash, Zed, VS Code or the GitHub page. |
-| [WorktreeCreator](WorktreeCreator/)   | `wt`    | `wt <repo> <feature>` runs your `wt` bash function for that repo in a new Git Bash tab.                                                              |
-| [SiteLauncher](SiteLauncher/)         | `site`  | Opens the sites in `_shared/sites.json`, their Vercel deployments, GitHub repos or local checkouts.                                                  |
-| [DevCheatSheet](DevCheatSheet/)       | `cheat` | Searches the Markdown cheat sheets in `DevCheatSheet/sheets/` and your `~/bash_helpers` aliases; Enter copies the command.                           |
+| Plugin                                | Keyword | Description                                                                                                                                                                             |
+| ------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [GitBashOpener](GitBashOpener/)       | `gb`    | Search project folders and open them in Windows Terminal with the Git Bash profile.                                                                                                     |
+| [ZedOpener](ZedOpener/)               | `zd`    | Same search; opens the folder in Zed.                                                                                                                                                   |
+| [GitBashZedOpener](GitBashZedOpener/) | `gz`    | Same search; opens the folder in both Git Bash and Zed.                                                                                                                                 |
+| [VSCodeOpener](VSCodeOpener/)         | `code`  | Same search; opens the folder in VS Code.                                                                                                                                               |
+| [TeamClaudeServer](TeamClaudeServer/) | `tcs`   | Runs `teamclaude server` in a Windows Terminal Command Prompt tab.                                                                                                                      |
+| [RepoDashboard](RepoDashboard/)       | `repo`  | Lists git repos with branch and uncommitted-change count; opens them in Git Bash + Zed, or (context menu) Git Bash, Zed, VS Code or the GitHub page. F1 shows a colour git-status card. |
+| [WorktreeCreator](WorktreeCreator/)   | `wt`    | `wt <repo> <feature>` runs your `wt` bash function for that repo in a new Git Bash tab. F1 lists the repo's existing worktrees and what will be created.                                |
+| [SiteLauncher](SiteLauncher/)         | `site`  | Opens the sites in `_shared/sites.json`, their Vercel deployments, GitHub repos or local checkouts. F1 shows the site's links and its repo's git status.                                |
+| [DevCheatSheet](DevCheatSheet/)       | `cheat` | Searches the Markdown cheat sheets in `DevCheatSheet/sheets/` and your `~/bash_helpers` aliases; Enter copies the command. F1 shows the full description, source and function bodies.   |
 
 Shared code lives in [`_shared/`](_shared/): folder search (`dirsearch.py`), launching terminals
 and editors without console flashes (`launch.py`, used by every plugin), git queries
-(`repoinfo.py`) and the site list (`sites.py` + `sites.json`). Each `main.py` resolves its
+(`repoinfo.py`), the git-status preview used by `repo`, `wt` and `site` (`repopreview.py`) and
+the site list (`sites.py` + `sites.json`). Each `main.py` resolves its
 junction back to this repo to import them, so these plugins only work when linked from the repo,
 not when copied out on their own.
 
@@ -158,10 +159,21 @@ python "$env:LOCALAPPDATA\FlowLauncher\app-2.1.4\UserData\Plugins\GitBashOpener\
 ## Repo dashboard (`repo`)
 
 Same search as above, but only git repos are listed, and an empty query lists every repo
-(nested ones like `worktrees / ...` included), alphabetically. Each result's subtitle is
-`branch [↑ahead ↓behind] • N uncommitted changes | clean • path`, from one
-`git status --porcelain=v2 --branch` per repo, run in parallel. Ahead/behind compare against
-the last fetch; nothing is fetched.
+(nested ones like `worktrees / ...` included), alphabetically. For the top 5 results, the
+subtitle is `branch [↑ahead ↓behind] • N uncommitted changes | clean • path`, from one
+`git status --porcelain=v2 --branch` per repo, run in parallel; the rest show only their path.
+Ahead/behind compare against the last fetch; nothing is fetched.
+
+**F1** opens the preview pane: a colour card with branch and sync state, conflicted / staged /
+modified / untracked counts, last commit, fetch age, stashes and the changed files. Once you
+type a search (`repo a`, not bare `repo`), it also shows line counts (`git diff HEAD --numstat`)
+and the last commit, at two more git calls per repo.
+
+Settings (Flow → Settings → Plugins → Repo Dashboard, from `RepoDashboard/SettingsTemplate.yaml`):
+
+- **Results with git status** (default 5): how many of the top results run git. 0 turns git off.
+- **Preview style**: `image` (the card, an SVG written to `%TEMP%\flow-repo-preview`) or `text`
+  (plain text under the title).
 
 - **Enter**: open in Git Bash + Zed (same as `gz`).
 - **Right Arrow**: Git Bash + Zed, Git Bash, Zed, VS Code, or Open Remote URL (the `origin`
@@ -185,6 +197,10 @@ The tab stays open afterwards, in the new worktree if it worked. Right Arrow add
 `--no-code` / `--no-install` variants. If the worktree already exists, Enter opens it in
 Git Bash + Zed instead.
 
+**F1** lists the repo's current branch and existing worktrees with their branches (read from
+`.git/worktrees`, no git call), flagging any whose folder was deleted. On a new worktree it
+also shows the command, folder and branch; on an existing one, that worktree's git status.
+
 ## Sites (`site`)
 
 Lists the sites in [`_shared/sites.json`](_shared/sites.json), in file order, searchable by
@@ -192,6 +208,10 @@ name, repo or domain. Enter opens the live URL, or the Vercel deployments link i
 `url` yet. Right Arrow: live site, any extra `links`, Vercel deployments, GitHub repo, and the
 local checkout in Git Bash + Zed. The file format is at the top of
 [`_shared/sites.py`](_shared/sites.py).
+
+**F1** shows the live URL, extra links, the Vercel link and the local checkout's path and branch.
+Once you type a search it adds the GitHub link and the checkout's full git status; bare `site`
+runs no git.
 
 ## Cheat sheet (`cheat`)
 
@@ -205,6 +225,9 @@ local checkout in Git Bash + Zed. The file format is at the top of
 - **Enter** copies the command (for an alias, the alias name).
 - **Right Arrow**: Copy Command, Copy Expanded Command (aliases only), and Open Sheet in Zed,
   which opens the `.md` or `.bashrc` file at that entry's line.
+- **F1**: the full description, what an alias expands to, shell, topic › section and source
+  `file:line`; for a function, its body (up to 30 lines). On the topic list, each topic's sections
+  with their command counts.
 
 The sheet format is described in [`DevCheatSheet/sheets/README.md`](DevCheatSheet/sheets/README.md).
 

@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath
 import dirsearch  # noqa: E402
 import launch  # noqa: E402
 import repoinfo  # noqa: E402
+import repopreview  # noqa: E402
 
 ICON = "Images\\app.png"
 KEYWORD = "wt"
@@ -47,6 +48,19 @@ def _main_repos(q):
             if repoinfo.is_main_checkout(path)]
 
 
+def _worktree_lines(path):
+    """Describe the repo's main checkout and existing worktrees, read from .git without running git."""
+    lines = ["Repo: " + path + " (on " + (repoinfo.head_branch(path) or "?") + ")", ""]
+    trees = repoinfo.linked_worktrees(path)
+    if not trees:
+        lines.append("No existing worktrees")
+        return lines
+    lines.append(repopreview.plural(len(trees), "existing worktree") + ":")
+    for tree, branch, exists in trees:
+        lines.append(os.path.basename(tree) + " • " + branch + ("" if exists else " • folder missing"))
+    return lines
+
+
 def _hint(title, subtitle):
     return {"Title": title, "SubTitle": subtitle, "IcoPath": ICON, "Score": 0}
 
@@ -70,6 +84,7 @@ def query(q):
                 "SubTitle": "Now type the feature name: " + KEYWORD + " " + name + " <feature>",
                 "IcoPath": ICON,
                 "Score": score,
+                "Preview": {"Description": "\n".join(_worktree_lines(path))},
                 "JsonRPCAction": {
                     # Flow runs methods named Flow.Launcher.* as its own API calls.
                     "method": "Flow.Launcher.ChangeQuery",
@@ -81,11 +96,14 @@ def query(q):
 
         target = os.path.join(WT_ROOT, name + "-" + slug)
         if os.path.exists(target):
+            # Usually one or two results, so a full status is affordable here.
+            status = repopreview.repo_view(target, detailed=True)[1]["Description"]
             results.append({
                 "Title": "Already exists: " + name + "-" + slug,
                 "SubTitle": "Open it in Git Bash + Zed: " + target,
                 "IcoPath": ICON,
                 "Score": score,
+                "Preview": {"Description": target + "\n\n" + status},
                 "JsonRPCAction": {
                     "method": "open_existing",
                     "parameters": [target],
@@ -99,6 +117,8 @@ def query(q):
             "SubTitle": "branch " + slug + " • " + target + " • → for options",
             "IcoPath": ICON,
             "Score": score,
+            "Preview": {"Description": "\n".join(
+                ["Runs: wt " + slug, "Creates: " + target, "Branch: " + slug] + _worktree_lines(path))},
             "ContextData": [path, slug],
             "JsonRPCAction": {
                 "method": "create",

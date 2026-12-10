@@ -2,14 +2,16 @@
 
 Enter opens the repo in Git Bash + Zed; the context menu offers Git Bash, Zed,
 VS Code, the origin remote in the browser, and the live site and Vercel
-deployments when the repo has them.
+deployments when the repo has them. The preview pane (F1) shows the repo's
+sync state, change counts, line totals, last commit and changed files, as a
+coloured card or as text (SettingsTemplate.yaml: preview_style). Only the top
+status_limit results run git at all.
 
 Speaks Flow Launcher's Python JSON-RPC protocol. Standard library only.
 """
 
 import json
 import os
-import re
 import sys
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
@@ -20,76 +22,65 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath
 import dirsearch  # noqa: E402
 import launch  # noqa: E402
 import repoinfo  # noqa: E402
+import repopreview  # noqa: E402
 import sites  # noqa: E402
 
 ICON = "Images\\app.png"
-# An empty query runs one `git status` per repo; run them in parallel.
 MAX_WORKERS = 16
 
+# Fallbacks for SettingsTemplate.yaml's values when Flow sends none.
+DEFAULT_STATUS_LIMIT = 5
+DEFAULT_PREVIEW_STYLE = "image"
 
-def repo_status(path):
-    """Return "<branch> • <changes>" for the repo at path.
+# Filled from the request by main(); Flow sends the plugin's settings with every call.
+SETTINGS = {}
 
-    One `git status --porcelain=v2 --branch` call gives both the branch and
-    the changed-file list, so each repo costs one process instead of two.
-    """
-    out = repoinfo.git(path, "status", "--porcelain=v2", "--branch")
-    if out is None:
-        return "git status failed"
 
-    head = oid = None
-    ahead = behind = 0
-    changes = 0
-    for line in out.splitlines():
-        if line.startswith("# branch.head "):
-            head = line[len("# branch.head "):]
-        elif line.startswith("# branch.oid "):
-            oid = line[len("# branch.oid "):]
-        elif line.startswith("# branch.ab "):
-            m = re.match(r"# branch\.ab \+(\d+) -(\d+)", line)
-            if m:
-                ahead, behind = int(m.group(1)), int(m.group(2))
-        elif line and not line.startswith("#"):
-            changes += 1
+def status_limit():
+    try:
+        return max(0, int(str(SETTINGS.get("status_limit", DEFAULT_STATUS_LIMIT)).strip()))
+    except ValueError:
+        return DEFAULT_STATUS_LIMIT
 
-    if head == "(detached)":
-        branch = "detached @ " + (oid or "?")[:7]
-    else:
-        branch = head or "?"
-    if ahead:
-        branch += " ↑" + str(ahead)
-    if behind:
-        branch += " ↓" + str(behind)
 
-    if changes == 0:
-        state = "clean"
-    elif changes == 1:
-        state = "1 uncommitted change"
-    else:
-        state = str(changes) + " uncommitted changes"
-    return branch + " • " + state
+def preview_style():
+    style = str(SETTINGS.get("preview_style") or DEFAULT_PREVIEW_STYLE).strip().lower()
+    return style if style in ("image", "text") else DEFAULT_PREVIEW_STYLE
 
 
 def query(q):
     repos = dirsearch.search_repos(q)
     if not repos:
         return []
-    with ThreadPoolExecutor(max_workers=min(MAX_WORKERS, len(repos))) as pool:
-        statuses = list(pool.map(repo_status, [path for _, path, _ in repos]))
+    limit = status_limit()
+    style = preview_style()
+    # A bare `repo` lists every repo, so it skips the line counts and last commit.
+    detailed = bool((q or "").strip())
+    head = [path for _, path, _ in repos[:limit]]
+    views = []
+    if head:
+        with ThreadPoolExecutor(max_workers=min(MAX_WORKERS, len(head))) as pool:
+            views = list(pool.map(lambda p: repopreview.repo_view(p, detailed, style), head))
+        if style == "image":
+            repopreview.prune_cards()
+    skipped = ("Git status is loaded for the top " + str(limit) + " results only; "
+               "type more to narrow the list, or raise the limit in Repo Dashboard's settings")
+    views += [(None, {"Description": skipped})] * (len(repos) - len(views))
     return [
         {
             "Title": title,
-            "SubTitle": status + " • " + path,
+            "SubTitle": (status + " • " + path) if status else path,
             "IcoPath": ICON,
             "Score": score,
             "ContextData": path,
+            "Preview": preview,
             "JsonRPCAction": {
                 "method": "open_default",
                 "parameters": [path],
                 "dontHideAfterAction": False,
             },
         }
-        for (title, path, score), status in zip(repos, statuses)
+        for (title, path, score), (status, preview) in zip(repos, views)
     ]
 
 
@@ -181,6 +172,7 @@ def main():
     if len(sys.argv) < 2:
         return
     request = json.loads(sys.argv[1])
+    SETTINGS.update(request.get("settings") or request.get("Settings") or {})
     name = request.get("method")
     method = METHODS.get(name)
     if method is None:

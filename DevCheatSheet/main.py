@@ -30,6 +30,7 @@ HELPER_FILES = sorted(glob.glob(os.path.join(HOME, "bash_helpers", "*.bashrc")))
 HELPER_KEYS = {"helpers", "helper", "alias", "aliases"}
 MAX_RESULTS = 50
 MAX_TOPIC_RESULTS = 300
+MAX_BODY_LINES = 30
 
 # Untagged entries are Git Bash. Unknown tags also fall back to Git Bash.
 SHELL_TAGS = {
@@ -45,7 +46,8 @@ TITLE_PREFIX = {"PowerShell": "[PS] ", "CMD": "[CMD] ", "Browser": "[JS] ", "Lin
 
 
 class Entry:
-    def __init__(self, topic, keys, section, command, description, shell, path, line, copy=None, name=None):
+    def __init__(self, topic, keys, section, command, description, shell, path, line, copy=None, name=None,
+                 body=None):
         self.topic = topic
         self.keys = keys  # words that select this entry's category
         self.section = section
@@ -56,6 +58,7 @@ class Entry:
         self.line = line
         self.copy = copy if copy is not None else command
         self.name = name  # alias/function name, for exact-name matches
+        self.body = body  # a function's source lines, for the preview pane
         self.cmd_l = command.lower()
         self.desc_l = description.lower()
         self.meta_l = (topic + " " + section).lower()
@@ -176,8 +179,24 @@ def parse_helper_file(path):
         if func:
             name = func.group(1)
             entries.append(Entry(topic, keys, section, name + "  (function)", above or "function",
-                                 "Git Bash", path, number, copy=name, name=name))
+                                 "Git Bash", path, number, copy=name, name=name,
+                                 body=_function_body(lines, number - 1)))
     return entries
+
+
+def _function_body(lines, start):
+    """Return the function starting at lines[start], up to its closing "}" at column 0.
+
+    Capped at MAX_BODY_LINES; the preview pane clips anything longer anyway.
+    """
+    body = []
+    for raw in lines[start:start + MAX_BODY_LINES]:
+        body.append(raw.rstrip())
+        if raw.startswith("}") or (len(body) == 1 and raw.rstrip().endswith("}")):
+            return body
+    if start + MAX_BODY_LINES < len(lines):
+        body.append("…")
+    return body
 
 
 def alias_expansion(entry):
@@ -247,12 +266,28 @@ def _rank(entries, tokens, limit):
     return [(s, e) for s, _, e in scored[:limit]]
 
 
+def _preview(entry):
+    """Everything the result row truncates: the description, origin and, for helpers, what runs."""
+    lines = [entry.description, ""]
+    expansion = alias_expansion(entry)
+    if expansion:
+        lines.append("Expands to: " + expansion)
+    lines.append("Shell: " + entry.shell)
+    lines.append("Topic: " + entry.topic + (" › " + entry.section if entry.section else ""))
+    lines.append("Source: " + os.path.basename(entry.path) + ":" + str(entry.line))
+    if entry.body:
+        lines.append("")
+        lines.extend(entry.body)
+    return "\n".join(lines)
+
+
 def _result(entry, score):
     return {
         "Title": TITLE_PREFIX.get(entry.shell, "") + entry.command,
         "SubTitle": "[" + entry.topic + "] " + entry.description,
         "IcoPath": ICON,
         "Score": score,
+        "Preview": {"Description": _preview(entry)},
         "ContextData": [entry.copy, entry.path, entry.line, alias_expansion(entry)],
         "JsonRPCAction": {
             "method": "copy_to_clipboard",
@@ -262,21 +297,38 @@ def _result(entry, score):
     }
 
 
-def _topic_overview(entries):
+def _section_summary(entries):
+    """Return "<section> (<count>)" lines in file order, for a topic's preview."""
     counts = {}
     for e in entries:
+        if e.topic.startswith("alias/"):
+            label = e.topic + (" › " + e.section if e.section else "")
+        else:
+            label = e.section or "(no section)"
+        counts[label] = counts.get(label, 0) + 1
+    return "\n".join(label + " (" + str(n) + ")" for label, n in counts.items())
+
+
+def _topic_overview(entries):
+    counts = {}
+    by_topic = {}
+    for e in entries:
         counts[e.topic] = counts.get(e.topic, 0) + 1
+        by_topic.setdefault(e.topic, []).append(e)
     topics = sorted(t for t in counts if not t.startswith("alias/"))
     alias_total = sum(n for t, n in counts.items() if t.startswith("alias/"))
-    rows = [(t, t, str(counts[t]) + " commands") for t in topics]
+    rows = [(t, t, str(counts[t]) + " commands", _section_summary(by_topic[t])) for t in topics]
     if alias_total:
-        rows.append(("aliases", "alias", str(alias_total) + " aliases and functions from ~/bash_helpers and ~/.bashrc"))
+        aliases = [e for e in entries if e.topic.startswith("alias/")]
+        rows.append(("aliases", "alias", str(alias_total) + " aliases and functions from ~/bash_helpers and ~/.bashrc",
+                     _section_summary(aliases)))
     return [
         {
             "Title": title,
             "SubTitle": subtitle + " • Enter to browse",
             "IcoPath": ICON,
             "Score": 1000 - i,
+            "Preview": {"Description": sections},
             "JsonRPCAction": {
                 # Flow runs methods named Flow.Launcher.* as its own API calls.
                 "method": "Flow.Launcher.ChangeQuery",
@@ -284,7 +336,7 @@ def _topic_overview(entries):
                 "dontHideAfterAction": True,
             },
         }
-        for i, (title, key, subtitle) in enumerate(rows)
+        for i, (title, key, subtitle, sections) in enumerate(rows)
     ]
 
 

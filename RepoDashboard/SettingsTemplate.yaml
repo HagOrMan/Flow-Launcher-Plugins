@@ -1,0 +1,16 @@
+body:
+  - type: input
+    attributes:
+      name: status_limit
+      label: Results with git status
+      description: Only this many of the top results run git (status, plus line counts and last commit once you type a search). Lower is faster; 0 turns git off.
+      defaultValue: "5"
+  - type: dropdown
+    attributes:
+      name: preview_style
+      label: Preview style (F1)
+      description: image draws a coloured status card at the top of the preview pane; text shows plain text under the title.
+      defaultValue: image
+      options:
+        - image
+        - text
