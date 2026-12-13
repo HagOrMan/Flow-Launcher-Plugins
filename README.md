@@ -15,6 +15,7 @@ junction so edits here take effect without copying files.
 | [WorktreeCreator](WorktreeCreator/)   | `wt`    | `wt <repo> <feature>` runs your `wt` bash function for that repo in a new Git Bash tab. F1 lists the repo's existing worktrees and what will be created.                                |
 | [SiteLauncher](SiteLauncher/)         | `site`  | Opens the sites in `_shared/sites.json`, their Vercel deployments, GitHub repos or local checkouts. F1 shows the site's links and its repo's git status.                                |
 | [DevCheatSheet](DevCheatSheet/)       | `cheat` | Searches the Markdown cheat sheets in `DevCheatSheet/sheets/` and your `~/bash_helpers` aliases; Enter copies the command. F1 shows the full description, source and function bodies.   |
+| [SpotifyPlayer](SpotifyPlayer/)   | `spo`   | C# plugin for Spotify Premium: now-playing pane with scrubber and controls, shuffle-play playlists, albums and Liked Songs, pick songs, and an editable Up next queue. Needs a build; see its README. |
 
 Shared code lives in [`_shared/`](_shared/): folder search (`dirsearch.py`), launching terminals
 and editors without console flashes (`launch.py`, used by every plugin), git queries
@@ -25,8 +26,10 @@ Each `main.py` resolves its
 junction back to this repo to import them, so these plugins only work when linked from the repo,
 not when copied out on their own.
 
-All plugins use Flow Launcher's Python JSON-RPC protocol and the Python standard library only,
-so they run under the Python configured in Flow Launcher with no `pip install`.
+All plugins except SpotifyPlayer use Flow Launcher's Python JSON-RPC protocol and the Python
+standard library only, so they run under the Python configured in Flow Launcher with no
+`pip install`. SpotifyPlayer is a C# plugin: build it with `dotnet build SpotifyPlayer -c Release`
+(.NET 10 SDK) before running `install-links.ps1`, which links its `bin\plugin` output.
 
 ## Adding a new plugin
 

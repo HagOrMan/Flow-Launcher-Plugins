@@ -1,0 +1,17 @@
+{
+  "next": null,
+  "items": [
+    {
+      "added_at": "2025-01-01T00:00:00Z",
+      "track": {
+        "type": "track",
+        "id": "trk_old",
+        "uri": "spotify:track:trk_old",
+        "name": "Old Shape Song",
+        "duration_ms": 200000,
+        "artists": [ { "name": "Artist C" } ],
+        "album": { "name": "Old Album", "uri": "spotify:album:old", "images": [] }
+      }
+    }
+  ]
+}

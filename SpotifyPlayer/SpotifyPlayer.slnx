@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SpotifyPlayer.Core/SpotifyPlayer.Core.csproj" />
+    <Project Path="src/SpotifyPlayer/SpotifyPlayer.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SpotifyPlayer.Tests/SpotifyPlayer.Tests.csproj" />
+  </Folder>
+</Solution>

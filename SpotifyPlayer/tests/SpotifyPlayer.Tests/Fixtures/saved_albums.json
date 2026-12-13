@@ -1,0 +1,17 @@
+{
+  "next": null,
+  "items": [
+    {
+      "added_at": "2026-02-01T00:00:00Z",
+      "album": {
+        "id": "alb1",
+        "uri": "spotify:album:alb1",
+        "name": "Album One",
+        "total_tracks": 12,
+        "release_date": "2019-05-17",
+        "artists": [ { "name": "Artist A" } ],
+        "images": [ { "url": "https://example.invalid/alb1-640.jpg", "width": 640 }, { "url": "https://example.invalid/alb1-300.jpg", "width": 300 } ]
+      }
+    }
+  ]
+}

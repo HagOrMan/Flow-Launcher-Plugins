@@ -6,6 +6,9 @@
     A plugin is any top-level directory (other than _template and .git) that contains a plugin.json.
     Each one is linked as <PluginsDir>\<PluginName> -> <repo>\<PluginName>.
 
+    A C# plugin keeps plugin.json in its sources and builds into <PluginName>\bin\plugin; that
+    folder is linked instead. Flow locks the DLLs while running, so quit Flow before rebuilding.
+
     PluginsDir is resolved in this order:
       1. -PluginsDir, if given
       2. $env:APPDATA\FlowLauncher\Plugins              (installed mode)
@@ -66,7 +69,19 @@ Write-Host "Flow Launcher plugins folder: $target"
 
 $plugins = Get-ChildItem -LiteralPath $RepoRoot -Directory -Force |
     Where-Object { $Excluded -notcontains $_.Name } |
-    Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'plugin.json') -PathType Leaf }
+    ForEach-Object {
+        $built = Join-Path $_.FullName 'bin\plugin'
+        if (Test-Path -LiteralPath (Join-Path $_.FullName 'plugin.json') -PathType Leaf) {
+            [pscustomobject]@{ Name = $_.Name; FullName = $_.FullName }
+        }
+        elseif (Test-Path -LiteralPath (Join-Path $built 'plugin.json') -PathType Leaf) {
+            # C# plugin: Flow loads the build output, not the sources.
+            [pscustomobject]@{ Name = $_.Name; FullName = $built }
+        }
+        elseif (Get-ChildItem -LiteralPath $_.FullName -Filter '*.slnx' -File) {
+            Write-Warning "Skipping '$($_.Name)': not built yet. Run 'dotnet build $($_.Name) -c Release' first."
+        }
+    }
 
 if (-not $plugins) {
     Write-Warning "No plugin directories found in $RepoRoot."

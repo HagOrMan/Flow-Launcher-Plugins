@@ -1,0 +1,19 @@
+{
+  "device": { "id": "dev_pc", "name": "TEST-PC", "type": "Computer", "is_active": true, "is_restricted": false, "volume_percent": 64 },
+  "shuffle_state": true,
+  "repeat_state": "context",
+  "timestamp": 1765500000000,
+  "context": { "type": "playlist", "uri": "spotify:playlist:pl_owned_1" },
+  "progress_ms": 30000,
+  "is_playing": true,
+  "currently_playing_type": "track",
+  "item": {
+    "type": "track",
+    "id": "trk1",
+    "uri": "spotify:track:trk1",
+    "name": "First Song",
+    "duration_ms": 187000,
+    "artists": [ { "name": "Artist A" } ],
+    "album": { "name": "Album One", "uri": "spotify:album:alb1", "images": [ { "url": "https://example.invalid/alb1-640.jpg", "width": 640 } ] }
+  }
+}

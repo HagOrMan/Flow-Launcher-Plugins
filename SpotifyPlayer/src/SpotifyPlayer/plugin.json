@@ -1,0 +1,12 @@
+{
+  "ID": "18557394-4A52-4CAF-B58B-9EC966DF2C60",
+  "ActionKeyword": "spo",
+  "Name": "Spotify Player",
+  "Description": "Control Spotify Premium playback, play your playlists, albums and Liked Songs, and edit an Up next queue.",
+  "Author": "Local",
+  "Version": "1.0.0",
+  "Language": "csharp",
+  "Website": "https://github.com",
+  "IcoPath": "Images\\app.svg",
+  "ExecuteFileName": "SpotifyPlayer.dll"
+}

@@ -1,0 +1,7 @@
+{
+  "next": null,
+  "items": [
+    { "type": "track", "id": "a1t1", "uri": "spotify:track:a1t1", "name": "Album Track 1", "duration_ms": 61000, "artists": [ { "name": "Artist A" } ] },
+    { "type": "track", "id": "a1t2", "uri": "spotify:track:a1t2", "name": "Album Track 2", "duration_ms": 62000, "artists": [ { "name": "Artist A" } ] }
+  ]
+}

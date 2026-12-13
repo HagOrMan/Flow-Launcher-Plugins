@@ -1,0 +1,7 @@
+{
+  "devices": [
+    { "id": "dev_phone", "name": "Test Phone", "type": "Smartphone", "is_active": false, "is_restricted": false, "volume_percent": 100 },
+    { "id": "dev_pc", "name": "TEST-PC", "type": "Computer", "is_active": false, "is_restricted": false, "volume_percent": 50 },
+    { "id": null, "name": "Restricted Speaker", "type": "Speaker", "is_active": false, "is_restricted": true }
+  ]
+}

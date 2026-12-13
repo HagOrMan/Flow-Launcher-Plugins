@@ -1,0 +1,39 @@
+{
+  "next": null,
+  "items": [
+    {
+      "added_at": "2026-01-01T00:00:00Z",
+      "item": {
+        "type": "track",
+        "id": "trk1",
+        "uri": "spotify:track:trk1",
+        "name": "First Song",
+        "duration_ms": 187000,
+        "artists": [ { "name": "Artist A" }, { "name": "Artist B" } ],
+        "album": {
+          "name": "Album One",
+          "uri": "spotify:album:alb1",
+          "images": [ { "url": "https://example.invalid/alb1-640.jpg", "width": 640 }, { "url": "https://example.invalid/alb1-64.jpg", "width": 64 } ]
+        }
+      }
+    },
+    {
+      "added_at": "2026-01-02T00:00:00Z",
+      "is_local": true,
+      "item": { "type": "track", "uri": "spotify:local:Some+Artist::Local+File:200", "name": "Local File", "is_local": true, "artists": [] }
+    },
+    { "added_at": "2026-01-03T00:00:00Z", "item": null },
+    {
+      "added_at": "2026-01-04T00:00:00Z",
+      "item": {
+        "type": "episode",
+        "id": "ep1",
+        "uri": "spotify:episode:ep1",
+        "name": "An Episode",
+        "duration_ms": 1800000,
+        "images": [ { "url": "https://example.invalid/ep1.jpg", "width": 300 } ],
+        "show": { "name": "A Podcast", "uri": "spotify:show:show1" }
+      }
+    }
+  ]
+}

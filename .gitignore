@@ -16,3 +16,9 @@ lib/
 # OS files
 Thumbs.db
 .DS_Store
+
+# .NET build output
+bin/
+obj/
+*.user
+TestResults/

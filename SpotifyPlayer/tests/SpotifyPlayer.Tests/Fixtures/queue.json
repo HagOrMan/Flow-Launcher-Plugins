@@ -1,0 +1,7 @@
+{
+  "currently_playing": { "type": "track", "uri": "spotify:track:trk1", "name": "First Song", "duration_ms": 187000, "artists": [ { "name": "Artist A" } ], "album": { "name": "Album One", "images": [] } },
+  "queue": [
+    { "type": "track", "uri": "spotify:track:q1", "name": "Queued One", "duration_ms": 100000, "artists": [ { "name": "Artist Q" } ], "album": { "name": "Q Album", "images": [] } },
+    { "type": "track", "uri": "spotify:track:q2", "name": "Queued Two", "duration_ms": 100000, "artists": [ { "name": "Artist Q" } ], "album": { "name": "Q Album", "images": [] } }
+  ]
+}

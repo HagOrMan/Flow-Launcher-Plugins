@@ -1,0 +1,31 @@
+{
+  "href": "https://api.spotify.com/v1/me/playlists?offset=0&limit=50",
+  "limit": 50,
+  "next": null,
+  "offset": 0,
+  "total": 2,
+  "items": [
+    {
+      "id": "pl_owned_1",
+      "name": "Test Mix",
+      "uri": "spotify:playlist:pl_owned_1",
+      "snapshot_id": "snap_a",
+      "owner": { "id": "user_test", "display_name": "Test User" },
+      "images": [
+        { "url": "https://example.invalid/pl1-640.jpg", "width": 640, "height": 640 },
+        { "url": "https://example.invalid/pl1-300.jpg", "width": 300, "height": 300 },
+        { "url": "https://example.invalid/pl1-60.jpg", "width": 60, "height": 60 }
+      ],
+      "items": { "href": "https://api.spotify.com/v1/playlists/pl_owned_1/items", "total": 42 }
+    },
+    {
+      "id": "pl_followed_2",
+      "name": "Someone Else's",
+      "uri": "spotify:playlist:pl_followed_2",
+      "snapshot_id": "snap_b",
+      "owner": { "id": "other_user", "display_name": null },
+      "images": [ { "url": "https://example.invalid/pl2.jpg", "width": null, "height": null } ],
+      "items": { "href": "https://api.spotify.com/v1/playlists/pl_followed_2/items", "total": 7 }
+    }
+  ]
+}
