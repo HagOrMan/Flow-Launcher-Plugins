@@ -28,8 +28,9 @@ not when copied out on their own.
 
 All plugins except SpotifyPlayer use Flow Launcher's Python JSON-RPC protocol and the Python
 standard library only, so they run under the Python configured in Flow Launcher with no
-`pip install`. SpotifyPlayer is a C# plugin: build it with `dotnet build SpotifyPlayer -c Release`
-(.NET 10 SDK) before running `install-links.ps1`, which links its `bin\plugin` output.
+`pip install`. SpotifyPlayer is a C# plugin: **quit Flow first**, then build it with
+`dotnet build SpotifyPlayer -c Release` (.NET 10 SDK) before running `install-links.ps1`, which
+links its `bin\plugin` output. The build refuses to run while Flow is open.
 
 ## Adding a new plugin
 

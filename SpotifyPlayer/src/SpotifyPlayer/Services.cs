@@ -58,6 +58,57 @@ sealed class Services : IDisposable
 
     public void SaveSettings() => Api.SaveSettingJsonStorage<Settings>();
 
+    /// <summary>Next, but onto the first Up next song if there is one, not the playlist's next song.</summary>
+    public async Task NextAsync()
+    {
+        await UpNext.SendNextNowAsync();
+        await Player.NextAsync();
+    }
+
+    // ---- pins -------------------------------------------------------------------------------
+
+    public int PinIndex(string key) => Settings.Pinned.IndexOf(key);
+
+    public void Pin(string key)
+    {
+        if (!Settings.Pinned.Contains(key))
+            Settings.Pinned.Add(key);
+        SaveSettings();
+    }
+
+    public void Unpin(string key)
+    {
+        Settings.Pinned.Remove(key);
+        SaveSettings();
+    }
+
+    /// <summary>Moves a pin by <paramref name="delta"/> places (negative = up).</summary>
+    public void MovePin(string key, int delta)
+    {
+        var pins = Settings.Pinned;
+        var from = pins.IndexOf(key);
+        var to = Math.Clamp(from + delta, 0, pins.Count - 1);
+        if (from < 0 || from == to)
+            return;
+        pins.RemoveAt(from);
+        pins.Insert(to, key);
+        SaveSettings();
+    }
+
+    /// <summary>Pinned items first, in pin order, then the rest in their original order.</summary>
+    public IReadOnlyList<T> PinnedFirst<T>(IReadOnlyList<T> items, Func<T, string> key)
+    {
+        var pins = Settings.Pinned;
+        if (pins.Count == 0)
+            return items;
+        return items
+            .Select((item, i) => (item, i, pin: pins.IndexOf(key(item))))
+            .OrderBy(x => x.pin < 0 ? int.MaxValue : x.pin)
+            .ThenBy(x => x.i)
+            .Select(x => x.item)
+            .ToList();
+    }
+
     public void Dispose()
     {
         UpNext.Dispose();

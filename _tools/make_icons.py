@@ -1,7 +1,9 @@
 """Draw the 128x128 RGBA app.png icons for the plugins listed in ICONS.
 
-Usage (from anywhere):  python _tools/make_icons.py
-Overwrites <plugin>/Images/app.png. Standard library only (zlib, struct, math).
+Usage (from anywhere):  python _tools/make_icons.py [Plugin ...]
+Overwrites <plugin>/Images/app.png, plus the SpotifyPlayer result icons
+(SpotifyPlayer/src/SpotifyPlayer/Images/*.png). Name plugins to draw only those.
+Standard library only (zlib, struct, math).
 
 Shapes are signed distance functions (negative inside, in pixels); a pixel's
 coverage is clamp(0.5 - distance), which anti-aliases every edge.
@@ -10,6 +12,7 @@ coverage is clamp(0.5 - distance), which anti-aliases every edge.
 import math
 import os
 import struct
+import sys
 import zlib
 
 SIZE = 128
@@ -80,6 +83,61 @@ def cubic(p0, p1, p2, p3, steps=32):
             u ** 3 * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t ** 3 * p3[1],
         ))
     return points
+
+
+def polygon(points):
+    """Filled simple polygon (exact signed distance, either winding)."""
+    n = len(points)
+
+    def sdf(x, y):
+        d = (x - points[0][0]) ** 2 + (y - points[0][1]) ** 2
+        s = 1.0
+        j = n - 1
+        for i in range(n):
+            vix, viy = points[i]
+            vjx, vjy = points[j]
+            ex, ey = vjx - vix, vjy - viy
+            wx, wy = x - vix, y - viy
+            length_sq = ex * ex + ey * ey
+            t = 0.0 if length_sq == 0 else max(0.0, min(1.0, (wx * ex + wy * ey) / length_sq))
+            bx, by = wx - ex * t, wy - ey * t
+            d = min(d, bx * bx + by * by)
+            above = y >= viy
+            below = y < vjy
+            left = ex * wy > ey * wx
+            if (above and below and left) or (not above and not below and not left):
+                s = -s
+            j = i
+        return s * math.sqrt(d)
+    return sdf
+
+
+def rounded(sdf, r):
+    """Grows a shape by r with rounded corners."""
+    return lambda x, y: sdf(x, y) - r
+
+
+def outline(sdf, width):
+    """The edge of a shape as a stroke of the given width."""
+    return lambda x, y: abs(sdf(x, y)) - width / 2.0
+
+
+def arc(cx, cy, r, start_deg, end_deg, steps=48):
+    """Points along a circle; degrees, 0 = right, increasing clockwise (y points down)."""
+    points = []
+    for i in range(steps + 1):
+        a = math.radians(start_deg + (end_deg - start_deg) * i / steps)
+        points.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    return points
+
+
+def arrowhead(x, y, dx, dy, size):
+    """Filled triangle with its tip at (x, y) pointing along (dx, dy)."""
+    length = math.hypot(dx, dy)
+    ux, uy = dx / length, dy / length
+    bx, by = x - ux * size, y - uy * size
+    nx, ny = -uy * size * 0.75, ux * size * 0.75
+    return polygon([(x, y), (bx + nx, by + ny), (bx - nx, by - ny)])
 
 
 # ------------------------------------------------------------------ render
@@ -222,14 +280,233 @@ ICONS = {
 }
 
 
+# ------------------------------------------------- SpotifyPlayer result icons
+# One glyph per command, white on a green tile (grey when the setting is off).
+
+SPOTIFY_GREEN = ("#1ED760", "#14A347")
+SPOTIFY_OFF = ("#8A8F98", "#5F646C")
+SPOTIFY_WARN = ("#F5A524", "#D97706")
+
+
+def _tile(colors=SPOTIFY_GREEN):
+    return (BACKGROUND, vertical_gradient(*colors))
+
+
+def sp_app():
+    """Two beamed eighth notes."""
+    return [
+        _tile(),
+        (polyline([(57, 86), (57, 42)], 8), WHITE),
+        (polyline([(93, 78), (93, 34)], 8), WHITE),
+        (polyline([(57, 42), (93, 34)], 11), WHITE),
+        (circle(48, 86, 11), WHITE),
+        (circle(84, 78, 11), WHITE),
+    ]
+
+
+def sp_play():
+    return [_tile(), (rounded(polygon([(52, 42), (52, 86), (86, 64)]), 4), WHITE)]
+
+
+def sp_pause():
+    return [_tile(), (rounded_rect(51, 64, 8, 24, 3), WHITE), (rounded_rect(77, 64, 8, 24, 3), WHITE)]
+
+
+def sp_next():
+    return [_tile(), (rounded(polygon([(42, 44), (42, 84), (72, 64)]), 3), WHITE), (rounded_rect(83, 64, 5, 22, 2.5), WHITE)]
+
+
+def sp_previous():
+    return [_tile(), (rounded(polygon([(86, 44), (86, 84), (56, 64)]), 3), WHITE), (rounded_rect(45, 64, 5, 22, 2.5), WHITE)]
+
+
+def _shuffle_glyph():
+    return [
+        (polyline(cubic((32, 44), (60, 44), (64, 84), (86, 84)), 7), WHITE),
+        (polyline(cubic((32, 84), (60, 84), (64, 44), (86, 44)), 7), WHITE),
+        (arrowhead(98, 44, 1, 0, 14), WHITE),
+        (arrowhead(98, 84, 1, 0, 14), WHITE),
+    ]
+
+
+def sp_shuffle():
+    return [_tile()] + _shuffle_glyph()
+
+
+def sp_shuffle_off():
+    return [_tile(SPOTIFY_OFF)] + _shuffle_glyph()
+
+
+def _repeat_glyph():
+    top = [(36, 72)] + cubic((36, 58), (36, 50), (40, 48), (50, 48)) + [(80, 48)]
+    bottom = [(92, 56)] + cubic((92, 70), (92, 78), (88, 80), (78, 80)) + [(48, 80)]
+    return [
+        (polyline(top, 7), WHITE),
+        (polyline(bottom, 7), WHITE),
+        (arrowhead(94, 48, 1, 0, 14), WHITE),
+        (arrowhead(34, 80, -1, 0, 14), WHITE),
+    ]
+
+
+def sp_repeat():
+    return [_tile()] + _repeat_glyph()
+
+
+def sp_repeat_off():
+    return [_tile(SPOTIFY_OFF)] + _repeat_glyph()
+
+
+def sp_repeat_one():
+    return [_tile()] + _repeat_glyph() + [(polyline([(58, 61), (64, 57), (64, 71)], 6), WHITE)]
+
+
+def sp_queue():
+    return [
+        _tile(),
+        (polyline([(34, 42), (94, 42)], 7), WHITE),
+        (polyline([(34, 60), (94, 60)], 7), WHITE),
+        (polyline([(34, 78), (62, 78)], 7), WHITE),
+        (rounded(polygon([(74, 72), (74, 92), (92, 82)]), 2), WHITE),
+    ]
+
+
+def sp_playlist():
+    return [
+        _tile(),
+        (polyline([(32, 42), (80, 42)], 7), WHITE),
+        (polyline([(32, 60), (80, 60)], 7), WHITE),
+        (polyline([(32, 78), (60, 78)], 7), WHITE),
+        (polyline([(87, 88), (87, 56), (98, 62)], 6), WHITE),
+        (circle(79, 89, 9), WHITE),
+    ]
+
+
+def sp_album():
+    return [_tile(), (ring(64, 64, 30, 8), WHITE), (circle(64, 64, 7), WHITE)]
+
+
+def sp_liked():
+    points = []
+    for i in range(96):
+        t = 2 * math.pi * i / 96
+        x = 16 * math.sin(t) ** 3
+        y = -(13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t))
+        points.append((64 + 2.3 * x, 58 + 2.3 * y))
+    return [_tile(), (polygon(points), WHITE)]
+
+
+def sp_device():
+    return [
+        _tile(),
+        (outline(rounded_rect(64, 54, 34, 22, 5), 7), WHITE),
+        (polyline([(64, 76), (64, 90)], 7), WHITE),
+        (polyline([(48, 92), (80, 92)], 7), WHITE),
+    ]
+
+
+def sp_volume():
+    return [
+        _tile(),
+        (rounded(polygon([(32, 54), (44, 54), (60, 40), (60, 88), (44, 74), (32, 74)]), 2), WHITE),
+        (polyline(arc(60, 64, 14, -45, 45), 7), WHITE),
+        (polyline(arc(60, 64, 27, -50, 50), 7), WHITE),
+    ]
+
+
+def sp_login():
+    """A key."""
+    return [
+        _tile(),
+        (ring(46, 64, 14, 8), WHITE),
+        (polyline([(60, 64), (96, 64)], 8), WHITE),
+        (polyline([(90, 64), (90, 78)], 8), WHITE),
+        (polyline([(77, 64), (77, 74)], 8), WHITE),
+    ]
+
+
+def sp_refresh():
+    start, end, r = 20, 300, 28
+    tip = math.radians(end)
+    ex, ey = 64 + r * math.cos(tip), 64 + r * math.sin(tip)
+    # Clockwise tangent at the end of the arc.
+    dx, dy = -math.sin(tip), math.cos(tip)
+    return [
+        _tile(),
+        (polyline(arc(64, 64, r, start, end), 8), WHITE),
+        (arrowhead(ex + dx * 10, ey + dy * 10, dx, dy, 16), WHITE),
+    ]
+
+
+def sp_settings():
+    """A gear."""
+    teeth = []
+    for k in range(8):
+        a = math.radians(k * 45)
+        teeth.append((polyline([(64 + 24 * math.cos(a), 64 + 24 * math.sin(a)),
+                                (64 + 33 * math.cos(a), 64 + 33 * math.sin(a))], 11), WHITE))
+    return [_tile(), (ring(64, 64, 20, 11), WHITE)] + teeth
+
+
+def sp_warning():
+    return [_tile(SPOTIFY_WARN), (polyline([(64, 36), (64, 72)], 11), WHITE), (circle(64, 90, 7), WHITE)]
+
+
+def sp_pending():
+    """Right arrow: the song handed to Spotify, playing next."""
+    return [_tile(), (polyline([(34, 64), (84, 64)], 8), WHITE), (arrowhead(96, 64, 1, 0, 22), WHITE)]
+
+
+SPOTIFY_ICONS = {
+    "app": sp_app,
+    "play": sp_play,
+    "pause": sp_pause,
+    "next": sp_next,
+    "previous": sp_previous,
+    "shuffle": sp_shuffle,
+    "shuffle-off": sp_shuffle_off,
+    "repeat": sp_repeat,
+    "repeat-one": sp_repeat_one,
+    "repeat-off": sp_repeat_off,
+    "queue": sp_queue,
+    "playlist": sp_playlist,
+    "album": sp_album,
+    "liked": sp_liked,
+    "device": sp_device,
+    "volume": sp_volume,
+    "login": sp_login,
+    "refresh": sp_refresh,
+    "settings": sp_settings,
+    "warning": sp_warning,
+    "pending": sp_pending,
+}
+
+# Plugin -> {file name: layers}. app.png icons from ICONS are added in main().
+ICON_SETS = {
+    "SpotifyPlayer/src/SpotifyPlayer": SPOTIFY_ICONS,
+}
+
+
+def write_png(path, layers):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(png_bytes(render(layers())))
+    print("wrote", path)
+
+
 def main():
+    """Draws everything, or only the plugins named on the command line (e.g. SpotifyPlayer)."""
+    only = set(sys.argv[1:])
+
+    def wanted(name):
+        return not only or name.split("/")[0] in only
+
     for plugin, layers in ICONS.items():
-        out_dir = os.path.join(REPO_ROOT, plugin, "Images")
-        os.makedirs(out_dir, exist_ok=True)
-        path = os.path.join(out_dir, "app.png")
-        with open(path, "wb") as f:
-            f.write(png_bytes(render(layers())))
-        print("wrote", path)
+        if wanted(plugin):
+            write_png(os.path.join(REPO_ROOT, plugin, "Images", "app.png"), layers)
+    for folder, icons in ICON_SETS.items():
+        if wanted(folder):
+            for name, layers in icons.items():
+                write_png(os.path.join(REPO_ROOT, *folder.split("/"), "Images", name + ".png"), layers)
 
 
 if __name__ == "__main__":

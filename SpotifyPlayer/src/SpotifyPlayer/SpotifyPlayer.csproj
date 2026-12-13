@@ -22,6 +22,22 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="plugin.json" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="Images\**" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Drawn by _tools/make_icons.py. -->
+    <None Include="Images\*.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <!--
+    Flow locks the DLLs in bin\plugin while it runs, so a build would fail late with
+    file-in-use errors. Fail first with the fix instead. Pass -p:SkipFlowCheck=true to
+    build somewhere else (e.g. -p:OutputPath=...) while Flow is running.
+  -->
+  <Target Name="EnsureFlowIsClosed" BeforeTargets="BeforeBuild" Condition="'$(OS)' == 'Windows_NT' and '$(SkipFlowCheck)' != 'true'">
+    <!-- Full path to findstr: in Git Bash, PATH can resolve tools to their Unix namesakes. -->
+    <Exec Command="tasklist /FI &quot;IMAGENAME eq Flow.Launcher.exe&quot; /NH | &quot;%SystemRoot%\System32\findstr.exe&quot; /I /C:&quot;Flow.Launcher.exe&quot; &gt;NUL"
+          IgnoreExitCode="true" StandardOutputImportance="low" EchoOff="true">
+      <Output TaskParameter="ExitCode" PropertyName="_FlowRunningExitCode" />
+    </Exec>
+    <Error Condition="'$(_FlowRunningExitCode)' == '0'"
+           Text="Quit Flow Launcher before building SpotifyPlayer (tray icon → right-click → Exit). Flow locks the plugin DLLs in bin\plugin. Start Flow again after the build." />
+  </Target>
 </Project>

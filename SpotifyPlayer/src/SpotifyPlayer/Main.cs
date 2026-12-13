@@ -11,12 +11,19 @@ public class Main : IAsyncPlugin, IContextMenu, ISettingProvider, IDisposable
     Handler? _handler;
     int _prefetched;
 
+    // The query on screen, and the playback it showed. Flow cancels a query's token when the
+    // next query starts, so an uncancelled token means that query is still the current one.
+    CancellationToken _shownToken = new(canceled: true);
+    string? _shownPlayback;
+    int _requeryQueued;
+
     public Task InitAsync(PluginInitContext context)
     {
         Icons.PluginDirectory = context.CurrentPluginMetadata.PluginDirectory;
         _s = new Services(context);
         _handler = new Handler(_s);
         _s.UpNext.Start();
+        _s.Player.Changed += OnPlaybackChanged;
         return Task.CompletedTask;
     }
 
@@ -31,7 +38,10 @@ public class Main : IAsyncPlugin, IContextMenu, ISettingProvider, IDisposable
         Prefetch(s);
         try
         {
-            return await _handler!.QueryAsync(query, token);
+            var results = await _handler!.QueryAsync(query, token);
+            _shownPlayback = PlaybackKey(s.Player.Last);
+            _shownToken = token;
+            return results;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -56,6 +66,30 @@ public class Main : IAsyncPlugin, IContextMenu, ISettingProvider, IDisposable
                 },
             ];
         }
+    }
+
+    /// <summary>What the result list shows about playback; a change here is worth re-querying for.</summary>
+    static string PlaybackKey(PlaybackState? st) =>
+        st is null ? "" : $"{st.Item?.Uri}|{st.IsPlaying}|{st.Shuffle}|{st.Repeat}|{st.Device?.Id}|{st.Device?.VolumePercent}";
+
+    /// <summary>
+    /// Results are static once returned, so when the song (or play state) changes while a `spo`
+    /// list is on screen, re-run that query. Progress alone never triggers this; the preview
+    /// pane shows it live.
+    /// </summary>
+    void OnPlaybackChanged()
+    {
+        var s = _s!;
+        if (_shownToken.IsCancellationRequested || PlaybackKey(s.Player.Last) == _shownPlayback)
+            return;
+        if (Interlocked.Exchange(ref _requeryQueued, 1) == 1)
+            return;
+        System.Windows.Application.Current?.Dispatcher.InvokeAsync(() =>
+        {
+            Interlocked.Exchange(ref _requeryQueued, 0);
+            if (!_shownToken.IsCancellationRequested && s.Api.IsMainWindowVisible())
+                s.Api.ReQuery(false);
+        });
     }
 
     /// <summary>Loads the library in the background on the first query of a session, so browsing is instant.</summary>

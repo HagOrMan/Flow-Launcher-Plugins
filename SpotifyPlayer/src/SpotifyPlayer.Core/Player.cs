@@ -19,12 +19,20 @@ public interface IDeviceLauncher
 public sealed class Player
 {
     static readonly TimeSpan LaunchWait = TimeSpan.FromSeconds(20);
-    static readonly TimeSpan SettleDelay = TimeSpan.FromMilliseconds(350);
+    static readonly TimeSpan SettleDelay = TimeSpan.FromMilliseconds(600);
+
+    /// <summary>
+    /// How long a command's expected result overrides what Spotify reports. Spotify keeps
+    /// answering with the old state for a second or two after a change (volume is the slowest),
+    /// and without this the UI flips back, e.g. "Pause" still showing after pausing.
+    /// </summary>
+    static readonly TimeSpan HoldFor = TimeSpan.FromSeconds(3);
 
     readonly ISpotifyApi _api;
     readonly IDeviceLauncher _launcher;
     readonly Func<DateTimeOffset> _now;
     readonly object _gate = new();
+    readonly List<(DateTimeOffset Until, Func<PlaybackState, PlaybackState> Apply)> _holds = [];
     Task<PlaybackState?>? _inflight;
     PlaybackState? _last;
     DateTimeOffset _lastFetch = DateTimeOffset.MinValue;
@@ -37,7 +45,7 @@ public sealed class Player
         _now = now ?? (() => DateTimeOffset.UtcNow);
     }
 
-    /// <summary>Raised (on a worker thread) when <see cref="Last"/> changes.</summary>
+    /// <summary>Raised (on a worker thread) when <see cref="Last"/> is set, changed or not.</summary>
     public event Action? Changed;
 
     public PlaybackState? Last
@@ -52,51 +60,57 @@ public sealed class Player
         {
             if (_now() - _lastFetch < maxAge)
                 return Task.FromResult(_last);
-            if (_inflight is { IsCompleted: false })
-                return _inflight;
-            _inflight = FetchAsync(ct);
-            return _inflight;
+            // The fetch is shared by every caller, so it must not die with the first caller's
+            // token: Flow cancels a query on each keystroke, and the next query awaits this task.
+            if (_inflight is null || _inflight.IsCompleted)
+                _inflight = FetchAsync();
+            return _inflight.WaitAsync(ct);
         }
     }
 
-    async Task<PlaybackState?> FetchAsync(CancellationToken ct)
+    async Task<PlaybackState?> FetchAsync()
     {
-        var state = await _api.GetPlaybackAsync(ct).ConfigureAwait(false);
-        Set(state);
+        var state = await _api.GetPlaybackAsync(CancellationToken.None).ConfigureAwait(false);
+        return Set(state);
+    }
+
+    PlaybackState? Set(PlaybackState? state)
+    {
+        lock (_gate)
+        {
+            var now = _now();
+            _holds.RemoveAll(h => h.Until <= now);
+            if (state is not null)
+                foreach (var (_, apply) in _holds)
+                    state = apply(state);
+            _last = state;
+            _lastFetch = now;
+        }
+        Changed?.Invoke();
         return state;
     }
 
-    void Set(PlaybackState? state)
-    {
-        lock (_gate)
-        {
-            _last = state;
-            _lastFetch = _now();
-        }
-        Changed?.Invoke();
-    }
-
-    /// <summary>Applies an expected change immediately so the UI doesn't wait for Spotify.</summary>
+    /// <summary>
+    /// Applies an expected change now, and to every state fetched in the next <see cref="HoldFor"/>,
+    /// so the UI shows the result of a command at once and doesn't flip back.
+    /// </summary>
     void Optimistic(Func<PlaybackState, PlaybackState> change)
     {
-        PlaybackState? updated;
+        PlaybackState? updated = null;
         lock (_gate)
         {
-            if (_last is null)
-                return;
             var now = _now();
-            var rebased = _last with { ProgressMs = _last.ProgressAt(now), FetchedAt = now };
-            _last = updated = change(rebased);
+            _holds.Add((now + HoldFor, change));
+            if (_last is not null)
+                _last = updated = change(_last with { ProgressMs = _last.ProgressAt(now), FetchedAt = now });
         }
         if (updated is not null)
             Changed?.Invoke();
     }
 
-    /// <summary>Spotify reports the old state for a moment after a command; re-read shortly after.</summary>
+    /// <summary>Re-reads state once Spotify has caught up with a command.</summary>
     void RefreshSoon()
     {
-        lock (_gate)
-            _lastFetch = DateTimeOffset.MinValue;
         _ = Task.Run(async () =>
         {
             try
@@ -166,7 +180,13 @@ public sealed class Player
     public async Task SeekAsync(int positionMs, CancellationToken ct = default)
     {
         await _api.SeekAsync(positionMs, ct).ConfigureAwait(false);
-        Optimistic(s => s with { ProgressMs = positionMs });
+        var song = Last?.Item?.Uri;
+        var seekedAt = _now();
+        // Held states keep moving from the new position; a different song means the hold no longer applies.
+        Optimistic(s => s.Item?.Uri != song ? s : s with
+        {
+            ProgressMs = positionMs + (s.IsPlaying ? (int)Math.Max(0, (s.FetchedAt - seekedAt).TotalMilliseconds) : 0),
+        });
         RefreshSoon();
     }
 
@@ -185,7 +205,7 @@ public sealed class Player
             RepeatMode.Context => RepeatMode.Track,
             _ => RepeatMode.Off,
         };
-        await _api.SetRepeatAsync(next, ct).ConfigureAwait(false);
+        await _api.SetRepeatAsync(next, null, ct).ConfigureAwait(false);
         Optimistic(s => s with { Repeat = next });
         RefreshSoon();
         return next;
@@ -209,11 +229,18 @@ public sealed class Player
     /// Plays a playlist or album. <paramref name="startUri"/> starts at that song; otherwise
     /// <paramref name="shuffle"/> starts at a random song of <paramref name="trackCount"/>,
     /// because Spotify starts a shuffled context at its first song.
+    /// A null <paramref name="shuffle"/> or <paramref name="repeat"/> leaves that setting as it is.
     /// </summary>
-    public async Task PlayContextAsync(string contextUri, string? startUri, bool? shuffle, int trackCount, CancellationToken ct = default)
+    public async Task PlayContextAsync(
+        string contextUri,
+        string? startUri,
+        bool? shuffle,
+        int trackCount,
+        RepeatMode? repeat = null,
+        CancellationToken ct = default)
     {
         int? position = startUri is null && shuffle == true && trackCount > 1 ? Random.Shared.Next(trackCount) : null;
-        await PlayAsync(new PlayRequest(ContextUri: contextUri, OffsetUri: startUri, OffsetPosition: position), shuffle, ct)
+        await PlayAsync(new PlayRequest(ContextUri: contextUri, OffsetUri: startUri, OffsetPosition: position), shuffle, repeat, ct)
             .ConfigureAwait(false);
     }
 
@@ -226,12 +253,13 @@ public sealed class Player
         Func<CancellationToken, Task<IReadOnlyList<TrackInfo>>> loadLiked,
         string? startUri,
         bool? shuffle,
+        RepeatMode? repeat = null,
         CancellationToken ct = default)
     {
         _userId ??= (await _api.GetMeAsync(ct).ConfigureAwait(false)).Id;
         try
         {
-            await PlayContextAsync(Endpoints.LikedSongsContext(_userId), startUri, shuffle, likedCount, ct).ConfigureAwait(false);
+            await PlayContextAsync(Endpoints.LikedSongsContext(_userId), startUri, shuffle, likedCount, repeat, ct).ConfigureAwait(false);
         }
         catch (SpotifyApiException e) when (e.Status is 400 or 403 or 404 && !e.IsNoActiveDevice)
         {
@@ -247,7 +275,7 @@ public sealed class Player
             {
                 uris = uris.OrderBy(_ => Random.Shared.Next()).ToList();
             }
-            await PlayAsync(new PlayRequest(Uris: uris.Take(MaxUris).ToList()), shuffle, ct).ConfigureAwait(false);
+            await PlayAsync(new PlayRequest(Uris: uris.Take(MaxUris).ToList()), shuffle, repeat, ct).ConfigureAwait(false);
         }
     }
 
@@ -255,9 +283,9 @@ public sealed class Player
     public const int MaxUris = 100;
 
     public Task PlayTracksAsync(IReadOnlyList<string> uris, CancellationToken ct = default) =>
-        PlayAsync(new PlayRequest(Uris: uris.Take(MaxUris).ToList()), null, ct);
+        PlayAsync(new PlayRequest(Uris: uris.Take(MaxUris).ToList()), null, null, ct);
 
-    async Task PlayAsync(PlayRequest request, bool? shuffle, CancellationToken ct)
+    async Task PlayAsync(PlayRequest request, bool? shuffle, RepeatMode? repeat, CancellationToken ct)
     {
         string? device = null;
         if (Last?.Device is not { IsActive: true })
@@ -286,7 +314,12 @@ public sealed class Player
             device = await FindOrLaunchDeviceAsync(ct).ConfigureAwait(false);
             await _api.PlayAsync(request, device, ct).ConfigureAwait(false);
         }
-        Optimistic(s => s with { IsPlaying = true, Shuffle = shuffle ?? s.Shuffle });
+
+        // After play, not before: by now the device is certainly active.
+        if (repeat is { } mode)
+            await _api.SetRepeatAsync(mode, device, ct).ConfigureAwait(false);
+
+        Optimistic(s => s with { IsPlaying = true, Shuffle = shuffle ?? s.Shuffle, Repeat = repeat ?? s.Repeat });
         RefreshSoon();
     }
 

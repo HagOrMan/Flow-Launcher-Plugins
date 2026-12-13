@@ -18,10 +18,53 @@ public class UpNextQueueTests
 
     static UpNextItem Item(string id) => UpNextItem.From(T.Track(id), null);
 
+    /// <summary>10 s left of a 180 s song: inside the send window.</summary>
+    const int NearEnd = 170_000;
+
+    [Fact]
+    public async Task Keeps_items_editable_until_the_song_is_nearly_over()
+    {
+        _api.Playback = T.Playing("current", progressMs: 60_000);
+        var q = NewQueue();
+        q.Add(Item("a"));
+
+        await q.TickAsync(default);
+
+        Assert.Empty(_api.Queued);
+        Assert.Null(q.Pending);
+        q.AddNext(Item("b"));
+        Assert.Equal("ba", Ids(q));
+    }
+
+    [Fact]
+    public async Task Does_not_send_while_paused_even_near_the_end()
+    {
+        _api.Playback = T.Playing("current", NearEnd, isPlaying: false);
+        var q = NewQueue();
+        q.Add(Item("a"));
+        await q.TickAsync(default);
+        Assert.Empty(_api.Queued);
+    }
+
+    [Fact]
+    public async Task Send_next_now_sends_the_first_item_at_once_but_only_one()
+    {
+        _api.Playback = T.Playing("current", progressMs: 1_000);
+        var q = NewQueue();
+        q.Add(Item("a"));
+        q.Add(Item("b"));
+
+        await q.SendNextNowAsync();
+        await q.SendNextNowAsync();
+
+        Assert.Equal(["spotify:track:a"], _api.Queued);
+        Assert.Equal("spotify:track:a", q.Pending!.Uri);
+    }
+
     [Fact]
     public async Task Sends_first_item_and_marks_it_pending()
     {
-        _api.Playback = T.Playing("current");
+        _api.Playback = T.Playing("current", NearEnd);
         var q = NewQueue();
         q.Add(Item("a"));
         q.Add(Item("b"));
@@ -36,7 +79,7 @@ public class UpNextQueueTests
     [Fact]
     public async Task Sends_only_one_at_a_time()
     {
-        _api.Playback = T.Playing("current");
+        _api.Playback = T.Playing("current", NearEnd);
         var q = NewQueue();
         q.Add(Item("a"));
         q.Add(Item("b"));
@@ -50,13 +93,13 @@ public class UpNextQueueTests
     [Fact]
     public async Task When_pending_starts_playing_sends_the_next()
     {
-        _api.Playback = T.Playing("current");
+        _api.Playback = T.Playing("current", NearEnd);
         var q = NewQueue();
         q.Add(Item("a"));
         q.Add(Item("b"));
         await q.TickAsync(default);
 
-        _api.Playback = T.Playing("a");
+        _api.Playback = T.Playing("a", NearEnd);
         Later();
         await q.TickAsync(default);
 
@@ -68,7 +111,7 @@ public class UpNextQueueTests
     [Fact]
     public async Task Pending_that_vanished_from_spotify_queue_is_dropped_on_track_change()
     {
-        _api.Playback = T.Playing("current");
+        _api.Playback = T.Playing("current", NearEnd);
         var q = NewQueue();
         q.Add(Item("a"));
         q.Add(Item("b"));
@@ -76,7 +119,7 @@ public class UpNextQueueTests
 
         // Spotify restarted: its queue is gone and another song plays.
         _api.Queue.Clear();
-        _api.Playback = T.Playing("other");
+        _api.Playback = T.Playing("other", NearEnd);
         Later();
         await q.TickAsync(default);
 
@@ -86,14 +129,14 @@ public class UpNextQueueTests
     [Fact]
     public async Task Pending_still_in_spotify_queue_is_kept_on_track_change()
     {
-        _api.Playback = T.Playing("current");
+        _api.Playback = T.Playing("current", NearEnd);
         _api.Queue.Add(T.Track("users-own")); // queued in the Spotify app, ahead of ours
         var q = NewQueue();
         q.Add(Item("a"));
         q.Add(Item("b"));
         await q.TickAsync(default);
 
-        _api.Playback = T.Playing("users-own");
+        _api.Playback = T.Playing("users-own", NearEnd);
         Later();
         await q.TickAsync(default);
 
@@ -140,7 +183,7 @@ public class UpNextQueueTests
     [Fact]
     public async Task Item_removed_during_send_is_still_recorded_as_pending()
     {
-        _api.Playback = T.Playing("current");
+        _api.Playback = T.Playing("current", NearEnd);
         var q = NewQueue();
         q.Add(Item("a"));
         q.Add(Item("b"));
@@ -155,12 +198,16 @@ public class UpNextQueueTests
     public void Next_delay_follows_the_song_end()
     {
         var now = DateTimeOffset.UtcNow;
-        Assert.Equal(TimeSpan.FromSeconds(15), UpNextQueue.NextDelay(T.Playing("x", isPlaying: false), now));
-        Assert.Equal(TimeSpan.FromSeconds(10), UpNextQueue.NextDelay(T.Playing("x", 0), now));
-        var nearEnd = T.Playing("x", 175_000, durationMs: 180_000) with { FetchedAt = now };
-        Assert.Equal(TimeSpan.FromSeconds(6), UpNextQueue.NextDelay(nearEnd, now));
-        var atEnd = T.Playing("x", 180_000, durationMs: 180_000) with { FetchedAt = now };
-        Assert.Equal(TimeSpan.FromSeconds(2), UpNextQueue.NextDelay(atEnd, now));
+        PlaybackState At(int progressMs, bool playing = true) => T.Playing("x", progressMs, playing, 180_000) with { FetchedAt = now };
+
+        Assert.Equal(TimeSpan.FromSeconds(15), UpNextQueue.NextDelay(At(0, playing: false), now, waitingToSend: true));
+        Assert.Equal(TimeSpan.FromSeconds(10), UpNextQueue.NextDelay(At(0), now, waitingToSend: false));
+        // Waiting to send: the window opens in 156 s, past the 10 s cap; at 160 s it opens in 5 s.
+        Assert.Equal(TimeSpan.FromSeconds(10), UpNextQueue.NextDelay(At(9_000), now, waitingToSend: true));
+        Assert.Equal(TimeSpan.FromSeconds(5), UpNextQueue.NextDelay(At(160_000), now, waitingToSend: true));
+        // Pending: wake just after the song ends.
+        Assert.Equal(TimeSpan.FromSeconds(6), UpNextQueue.NextDelay(At(175_000), now, waitingToSend: false));
+        Assert.Equal(TimeSpan.FromSeconds(2), UpNextQueue.NextDelay(At(180_000), now, waitingToSend: false));
     }
 
     static string Ids(UpNextQueue q) => string.Concat(q.Items.Select(i => i.Uri[^1..]));

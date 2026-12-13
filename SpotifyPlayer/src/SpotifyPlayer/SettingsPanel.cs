@@ -54,13 +54,33 @@ sealed class SettingsPanel : UserControl
 
         var shuffle = new CheckBox
         {
-            Content = "Shuffle when starting a playlist or Liked Songs with Enter",
+            Content = "Shuffle when playing from a playlist or Liked Songs (also when you pick a song)",
             IsChecked = settings.ShuffleOnPlay,
             Margin = new Thickness(0, 14, 0, 0),
         };
         shuffle.Checked += (_, _) => { settings.ShuffleOnPlay = true; _s.SaveSettings(); };
         shuffle.Unchecked += (_, _) => { settings.ShuffleOnPlay = false; _s.SaveSettings(); };
         root.Children.Add(shuffle);
+
+        var repeat = new CheckBox
+        {
+            Content = "Repeat (all) whenever the plugin starts music",
+            IsChecked = settings.RepeatOnPlay,
+            Margin = new Thickness(0, 6, 0, 0),
+        };
+        repeat.Checked += (_, _) => { settings.RepeatOnPlay = true; _s.SaveSettings(); };
+        repeat.Unchecked += (_, _) => { settings.RepeatOnPlay = false; _s.SaveSettings(); };
+        root.Children.Add(repeat);
+
+        var close = new CheckBox
+        {
+            Content = "Close Flow after starting music (otherwise it stays open; Esc closes it)",
+            IsChecked = settings.CloseAfterPlay,
+            Margin = new Thickness(0, 6, 0, 0),
+        };
+        close.Checked += (_, _) => { settings.CloseAfterPlay = true; _s.SaveSettings(); };
+        close.Unchecked += (_, _) => { settings.CloseAfterPlay = false; _s.SaveSettings(); };
+        root.Children.Add(close);
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 16, 0, 0) };
         buttons.Children.Add(_connect);

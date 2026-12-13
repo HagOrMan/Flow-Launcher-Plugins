@@ -75,7 +75,7 @@ sealed class FakeApi : ISpotifyApi
     public Task PreviousAsync(CancellationToken ct) => Record("previous");
     public Task SeekAsync(int positionMs, CancellationToken ct) => Record($"seek:{positionMs}");
     public Task SetShuffleAsync(bool on, string? deviceId, CancellationToken ct) => Record($"shuffle:{on}:{deviceId}");
-    public Task SetRepeatAsync(RepeatMode mode, CancellationToken ct) => Record($"repeat:{mode}");
+    public Task SetRepeatAsync(RepeatMode mode, string? deviceId, CancellationToken ct) => Record($"repeat:{mode}:{deviceId}");
     public Task SetVolumeAsync(int percent, CancellationToken ct) => Record($"volume:{percent}");
 
     public Action<string>? OnAdd;

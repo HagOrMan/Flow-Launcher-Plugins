@@ -85,8 +85,8 @@ public sealed class SpotifyClient : ISpotifyApi
     public Task SetShuffleAsync(bool on, string? deviceId, CancellationToken ct) =>
         SendAsync(HttpMethod.Put, WithDevice($"{Endpoints.Shuffle}?state={(on ? "true" : "false")}", deviceId), null, ct);
 
-    public Task SetRepeatAsync(RepeatMode mode, CancellationToken ct) =>
-        SendAsync(HttpMethod.Put, $"{Endpoints.Repeat}?state={mode.ToString().ToLowerInvariant()}", null, ct);
+    public Task SetRepeatAsync(RepeatMode mode, string? deviceId, CancellationToken ct) =>
+        SendAsync(HttpMethod.Put, WithDevice($"{Endpoints.Repeat}?state={mode.ToString().ToLowerInvariant()}", deviceId), null, ct);
 
     public Task SetVolumeAsync(int percent, CancellationToken ct) =>
         SendAsync(HttpMethod.Put, $"{Endpoints.Volume}?volume_percent={Math.Clamp(percent, 0, 100)}", null, ct);

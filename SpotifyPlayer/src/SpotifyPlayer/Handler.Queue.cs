@@ -110,7 +110,7 @@ sealed partial class Handler
                 Api.ReQuery(false);
                 return ValueTask.FromResult(false);
             }
-            return Hide(() => PlayUpNextNowAsync(r))(c);
+            return Start(() => PlayUpNextNowAsync(r))(c);
         },
     };
 
@@ -130,7 +130,8 @@ sealed partial class Handler
     {
         var item = _s.UpNext.Take(IndexOf(r)) ?? r.Item;
         if (item.ContextUri is { } ctx)
-            await _s.Player.PlayContextAsync(ctx, item.Uri, null, 0);
+            await _s.Player.PlayContextAsync(ctx, item.Uri,
+                ctx.StartsWith("spotify:playlist:", StringComparison.Ordinal) ? PlaylistShuffle : null, 0, DefaultRepeat);
         else
             await _s.Player.PlayTracksAsync([item.Uri]);
     }
@@ -235,7 +236,7 @@ sealed partial class Handler
                 ProgressBar = item.DurationMs > 0 ? (int)(100L * position.Value / item.DurationMs) : 0,
                 ProgressBarColor = GreenBar,
                 PreviewPanel = NowPlayingPreview(),
-                AsyncAction = Hide(() => _s.Player.SeekAsync(Math.Min(position.Value, item.DurationMs))),
+                AsyncAction = Start(() => _s.Player.SeekAsync(Math.Min(position.Value, item.DurationMs))),
             },
         ];
     }
@@ -253,7 +254,7 @@ sealed partial class Handler
 
     List<Result> TrackMenu(TrackRef r) =>
     [
-        MenuItem("Play now", $"Then continue through {r.Source.Name}", Icons.Play, () => { RunInBackground(() => PlayTrackAsync(r)); return true; }),
+        MenuItem("Play now", $"Then continue through {r.Source.Name}", Icons.Play, () => { RunInBackground(() => PlayTrackAsync(r)); return _s.Settings.CloseAfterPlay; }),
         MenuItem("Add to Up next", "Plays after the songs already in Up next", Icons.Queue, () =>
         {
             _s.UpNext.Add(UpNextItem.From(r.Track, r.Source.ContextUri));
@@ -270,27 +271,41 @@ sealed partial class Handler
 
     List<Result> PlaylistMenu(PlaylistInfo p) =>
     [
-        MenuItem("Shuffle play", p.Name, Icons.Shuffle, () => { RunInBackground(() => PlayPlaylistAsync(p, null, true)); return true; }),
-        MenuItem("Play in order", p.Name, Icons.Play, () => { RunInBackground(() => PlayPlaylistAsync(p, null, false)); return true; }),
-        MenuItem("Browse songs", p.Name, Icons.Playlist, () =>
-        {
-            Api.ChangeQuery(_s.Q(p.IsLikedSongs ? "liked" : "pl", p.IsLikedSongs ? "" : $"{p.Name} {BrowseSeparator}"), requery: true);
-            return false;
-        }),
+        MenuItem("Shuffle play", p.Name, Icons.Shuffle, () => { RunInBackground(() => PlayPlaylistAsync(p, null, true)); return _s.Settings.CloseAfterPlay; }),
+        MenuItem("Play in order", p.Name, Icons.Play, () => { RunInBackground(() => PlayPlaylistAsync(p, null, false)); return _s.Settings.CloseAfterPlay; }),
         AddAllMenuItem(p.Name, ct => _s.Library.PlaylistTracksAsync(p, ct), p.IsLikedSongs ? null : p.Uri),
+        .. PinMenu(PinKey(p), p.Name),
     ];
 
     List<Result> AlbumMenu(AlbumInfo a) =>
     [
-        MenuItem("Play", a.Name, Icons.Play, () => { RunInBackground(() => _s.Player.PlayContextAsync(a.Uri, null, false, a.TrackCount)); return true; }),
-        MenuItem("Shuffle play", a.Name, Icons.Shuffle, () => { RunInBackground(() => _s.Player.PlayContextAsync(a.Uri, null, true, a.TrackCount)); return true; }),
-        MenuItem("Browse songs", a.Name, Icons.Album, () =>
-        {
-            Api.ChangeQuery(_s.Q("al", $"{a.Name} {BrowseSeparator}"), requery: true);
-            return false;
-        }),
+        MenuItem("Play", a.Name, Icons.Play, () => { RunInBackground(() => PlayAlbumAsync(a, null, false)); return _s.Settings.CloseAfterPlay; }),
+        MenuItem("Shuffle play", a.Name, Icons.Shuffle, () => { RunInBackground(() => PlayAlbumAsync(a, null, true)); return _s.Settings.CloseAfterPlay; }),
         AddAllMenuItem(a.Name, ct => _s.Library.AlbumTracksAsync(a, ct), a.Uri),
+        .. PinMenu(a.Uri, a.Name),
     ];
+
+    /// <summary>Pin to top, or for a pinned item: move it among the pins, or unpin.</summary>
+    List<Result> PinMenu(string key, string name)
+    {
+        var index = _s.PinIndex(key);
+        if (index < 0)
+            return [MenuItem("Pin to top", $"Keep {name} above the rest of the list", Icons.Pending, () => PinAndRefresh(() => _s.Pin(key)))];
+        var items = new List<Result>();
+        if (index > 0)
+            items.Add(MenuItem("Move pin up", name, Icons.Previous, () => PinAndRefresh(() => _s.MovePin(key, -1))));
+        if (index < _s.Settings.Pinned.Count - 1)
+            items.Add(MenuItem("Move pin down", name, Icons.Next, () => PinAndRefresh(() => _s.MovePin(key, 1))));
+        items.Add(MenuItem("Unpin", name, Icons.Warning, () => PinAndRefresh(() => _s.Unpin(key))));
+        return items;
+    }
+
+    bool PinAndRefresh(Action change)
+    {
+        change();
+        Api.ReQuery(false);
+        return false;
+    }
 
     Result AddAllMenuItem(string name, Func<CancellationToken, Task<IReadOnlyList<TrackInfo>>> load, string? contextUri) => new()
     {
@@ -311,7 +326,7 @@ sealed partial class Handler
 
     List<Result> UpNextMenu(UpNextRef r) =>
     [
-        MenuItem("Play now", r.Item.Name, Icons.Play, () => { RunInBackground(() => PlayUpNextNowAsync(r)); return true; }),
+        MenuItem("Play now", r.Item.Name, Icons.Play, () => { RunInBackground(() => PlayUpNextNowAsync(r)); return _s.Settings.CloseAfterPlay; }),
         MenuItem("Move to top", "Play it next", Icons.Pending, () => MoveAndRefresh(r, 0)),
         MenuItem("Move up", "", Icons.Previous, () => MoveAndRefresh(r, IndexOf(r) - 1)),
         MenuItem("Move down", "", Icons.Next, () => MoveAndRefresh(r, IndexOf(r) + 1)),

@@ -36,9 +36,9 @@ public sealed class UpNextState
 /// <summary>
 /// An editable queue layered on Spotify's, which can only be appended to.
 ///
-/// Spotify's queue holds at most one song from here (<see cref="UpNextState.Pending"/>). Each
-/// tick reads playback state; once the pending song starts (or is gone from Spotify's queue),
-/// the next item is sent. Everything still in <see cref="UpNextState.Items"/> can be removed or
+/// Spotify's queue holds at most one song from here (<see cref="UpNextState.Pending"/>), and
+/// only from <see cref="SendWindow"/> before the current song ends (or when Next is pressed in
+/// the plugin, see <see cref="SendNextNowAsync"/>). Until then every item can be removed or
 /// reordered freely. Songs queued in the Spotify app itself are untouched and play first,
 /// because they are already ahead in Spotify's queue.
 /// </summary>
@@ -48,6 +48,9 @@ public sealed class UpNextQueue : IDisposable
     static readonly TimeSpan MaxPlayingDelay = TimeSpan.FromSeconds(10);
     static readonly TimeSpan MinDelay = TimeSpan.FromSeconds(2);
     static readonly TimeSpan ErrorDelay = TimeSpan.FromSeconds(30);
+
+    /// <summary>The next song is handed to Spotify this long before the current one ends.</summary>
+    internal static readonly TimeSpan SendWindow = TimeSpan.FromSeconds(15);
 
     readonly UpNextState _state;
     readonly ISpotifyApi _api;
@@ -230,26 +233,53 @@ public sealed class UpNextQueue : IDisposable
                 }
             }
 
-            if (Pending is null && Peek() is { } next)
-            {
-                await _api.AddToQueueAsync(next.Uri, ct).ConfigureAwait(false);
-                lock (_gate)
-                {
-                    // Edits may have happened during the await; remove the sent item by identity.
-                    _state.Items.Remove(next);
-                    _state.Pending = next;
-                }
-                _save();
-                Changed?.Invoke();
-            }
+            var now = DateTimeOffset.UtcNow;
+            if (Pending is null && ShouldSend(playback, now))
+                await SendFirstAsync(ct).ConfigureAwait(false);
 
-            return NextDelay(playback, DateTimeOffset.UtcNow);
+            return NextDelay(playback, now, waitingToSend: Pending is null && Peek() is not null);
         }
         finally
         {
             _tickGate.Release();
         }
     }
+
+    /// <summary>
+    /// Hands the first item to Spotify now, so a skip lands on it rather than on the next song
+    /// of the playlist. No-op if a song is already pending or the list is empty.
+    /// </summary>
+    public async Task SendNextNowAsync(CancellationToken ct = default)
+    {
+        await _tickGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (Pending is null)
+                await SendFirstAsync(ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _tickGate.Release();
+        }
+    }
+
+    async Task SendFirstAsync(CancellationToken ct)
+    {
+        if (Peek() is not { } next)
+            return;
+        await _api.AddToQueueAsync(next.Uri, ct).ConfigureAwait(false);
+        lock (_gate)
+        {
+            // Edits may have happened during the await; remove the sent item by identity.
+            _state.Items.Remove(next);
+            _state.Pending = next;
+        }
+        _save();
+        Changed?.Invoke();
+    }
+
+    internal static bool ShouldSend(PlaybackState playback, DateTimeOffset now) =>
+        playback is { IsPlaying: true, Item: { } item } && item.DurationMs - playback.ProgressAt(now) <= SendWindow.TotalMilliseconds;
 
     UpNextItem? Peek()
     {
@@ -265,15 +295,21 @@ public sealed class UpNextQueue : IDisposable
         Changed?.Invoke();
     }
 
-    /// <summary>Wakes around when the current song should end, capped so skips are noticed.</summary>
-    internal static TimeSpan NextDelay(PlaybackState playback, DateTimeOffset now)
+    /// <summary>
+    /// Wakes when the send window opens (if a song is waiting to be sent) or just after the
+    /// current song ends (to see the pending one start), capped so skips are noticed.
+    /// </summary>
+    internal static TimeSpan NextDelay(PlaybackState playback, DateTimeOffset now, bool waitingToSend)
     {
         if (!playback.IsPlaying || playback.Item is null)
             return IdleDelay;
-        var remaining = TimeSpan.FromMilliseconds(playback.Item.DurationMs - playback.ProgressAt(now)) + TimeSpan.FromSeconds(1);
-        if (remaining < MinDelay)
+        var remaining = TimeSpan.FromMilliseconds(playback.Item.DurationMs - playback.ProgressAt(now));
+        var delay = waitingToSend && remaining > SendWindow
+            ? remaining - SendWindow
+            : remaining + TimeSpan.FromSeconds(1);
+        if (delay < MinDelay)
             return MinDelay;
-        return remaining > MaxPlayingDelay ? MaxPlayingDelay : remaining;
+        return delay > MaxPlayingDelay ? MaxPlayingDelay : delay;
     }
 
     public void Dispose()

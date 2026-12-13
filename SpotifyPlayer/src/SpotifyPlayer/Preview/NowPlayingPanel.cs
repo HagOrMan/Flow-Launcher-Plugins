@@ -34,8 +34,8 @@ sealed class NowPlayingPanel : UserControl
     readonly StackPanel _body;
     readonly TextBlock _empty = Ui.Text("Nothing is playing.\nPress Enter on \"Play\" to resume on this PC.", opacity: 0.75);
 
-    bool _seeking;
-    bool _changingVolume;
+    readonly SliderEdit _seek;
+    readonly SliderEdit _volumeEdit;
     DateTime _lastPoll = DateTime.MinValue;
 
     public NowPlayingPanel(Services services)
@@ -52,7 +52,7 @@ sealed class NowPlayingPanel : UserControl
         var prev = Ui.IconButton(api, Ui.GlyphPrevious, "Previous", 18, () => _s.Player.PreviousAsync());
         var play = Ui.IconButton(api, Ui.GlyphPlay, "Play / Pause", 26, () => _s.Player.TogglePlayPauseAsync());
         _playGlyph = (TextBlock)play.Child;
-        var next = Ui.IconButton(api, Ui.GlyphNext, "Next", 18, () => _s.Player.NextAsync());
+        var next = Ui.IconButton(api, Ui.GlyphNext, "Next", 18, () => _s.NextAsync());
         _shuffle = Ui.IconButton(api, Ui.GlyphShuffle, "Shuffle", 16,
             () => _s.Player.SetShuffleAsync(!(_s.Player.Last?.Shuffle ?? false)));
         _repeat = Ui.IconButton(api, Ui.GlyphRepeatAll, "Repeat", 16, () => _s.Player.CycleRepeatAsync());
@@ -100,24 +100,26 @@ sealed class NowPlayingPanel : UserControl
         root.Children.Add(_empty);
         Content = new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
 
-        _progress.PreviewMouseLeftButtonDown += (_, _) => _seeking = true;
-        _progress.PreviewMouseLeftButtonUp += async (_, _) =>
+        _seek = new SliderEdit(_progress, async v =>
         {
-            var target = (int)_progress.Value;
-            await Ui.Safe(api, () => _s.Player.SeekAsync(target));
-            _seeking = false;
+            await Ui.Safe(api, () => _s.Player.SeekAsync(v));
             api.FocusQueryTextBox();
-        };
-        _volume.PreviewMouseLeftButtonDown += (_, _) => _changingVolume = true;
-        _volume.PreviewMouseLeftButtonUp += async (_, _) =>
+        });
+        _volumeEdit = new SliderEdit(_volume, async v =>
         {
-            var target = (int)_volume.Value;
-            await Ui.Safe(api, () => _s.Player.SetVolumeAsync(target));
-            _changingVolume = false;
+            await Ui.Safe(api, () => _s.Player.SetVolumeAsync(v));
             api.FocusQueryTextBox();
-        };
+        });
         _progress.PreviewKeyDown += SwallowKeys;
         _volume.PreviewKeyDown += SwallowKeys;
+
+        // Most likely Flow drags its window on a left mouse-down that reaches it, which also
+        // swallows the mouse-up the buttons here act on. Stop the press inside this pane.
+        MouseDown += (_, e) =>
+        {
+            if (e.ChangedButton == MouseButton.Left)
+                e.Handled = true;
+        };
 
         _timer = new DispatcherTimer(Tick, DispatcherPriority.Background, (_, _) => OnTick(), Dispatcher);
         _timer.Stop();
@@ -172,11 +174,15 @@ sealed class NowPlayingPanel : UserControl
     void UpdateProgress()
     {
         var st = _s.Player.Last;
-        if (st?.Item is not { } item || _seeking)
+        if (st?.Item is not { } item)
             return;
+        if (_seek.Busy)
+        {
+            _elapsed.Text = Format.Time((int)_progress.Value);
+            return;
+        }
         var p = st.ProgressAt(DateTimeOffset.UtcNow);
-        _progress.Maximum = Math.Max(1, item.DurationMs);
-        _progress.Value = p;
+        _seek.Set(p, Math.Max(1, item.DurationMs));
         _elapsed.Text = Format.Time(p);
     }
 
@@ -215,8 +221,8 @@ sealed class NowPlayingPanel : UserControl
         if (st.Device is { } d)
         {
             _device.Text = $"Playing on {d.Name}";
-            if (d.VolumePercent is { } v && !_changingVolume)
-                _volume.Value = v;
+            if (d.VolumePercent is { } v)
+                _volumeEdit.Set(v);
             _volume.IsEnabled = d.VolumePercent is not null;
         }
 

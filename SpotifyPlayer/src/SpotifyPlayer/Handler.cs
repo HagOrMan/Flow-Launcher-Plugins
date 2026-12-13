@@ -69,7 +69,7 @@ sealed partial class Handler
         {
             (Stay("cmd:playpause", playing ? "Pause" : "Play", playing ? "Pause playback" : "Resume playback (starts Spotify on this PC if needed)",
                 playing ? Icons.Pause : Icons.Play, () => _s.Player.TogglePlayPauseAsync()), "play pause resume stop toggle"),
-            (Stay("cmd:next", "Next", "Skip to the next song", Icons.Next, () => _s.Player.NextAsync(), settle: true), "next skip forward"),
+            (Stay("cmd:next", "Next", "Skip to the next song (your Up next first, if any)", Icons.Next, () => _s.NextAsync(), settle: true), "next skip forward"),
             (Stay("cmd:previous", "Previous", "Restart this song, or go back if it just started", Icons.Previous, () => _s.Player.PreviousAsync(), settle: true), "previous back prev restart"),
             (Stay("cmd:shuffle", $"Shuffle: {(st?.Shuffle == true ? "on" : "off")}", "Toggle shuffle",
                 st?.Shuffle == true ? Icons.Shuffle : Icons.ShuffleOff, () => _s.Player.SetShuffleAsync(!(st?.Shuffle ?? false))), "shuffle random"),
@@ -150,11 +150,10 @@ sealed partial class Handler
                 AutoCompleteText = _s.Q("pl"),
                 AddSelectedCount = false,
                 PreviewPanel = NowPlayingPreview(),
-                AsyncAction = Hide(() => _s.Player.ResumeAsync()),
+                AsyncAction = Start(() => _s.Player.ResumeAsync()),
             };
         }
 
-        var progress = item.DurationMs > 0 ? (int)(100L * st.ProgressAt(DateTimeOffset.UtcNow) / item.DurationMs) : 0;
         return new Result
         {
             Title = item.Name,
@@ -164,12 +163,10 @@ sealed partial class Handler
             Score = 2000,
             RecordKey = "nowplaying",
             AddSelectedCount = false,
-            ProgressBar = progress,
-            ProgressBarColor = GreenBar,
             CopyText = $"{item.Name} - {item.Artists}",
             AutoCompleteText = _s.Q("q"),
             PreviewPanel = NowPlayingPreview(),
-            AsyncAction = Hide(() => _s.Player.TogglePlayPauseAsync()),
+            AsyncAction = Start(() => _s.Player.TogglePlayPauseAsync()),
         };
     }
 
@@ -243,13 +240,15 @@ sealed partial class Handler
     };
 
     /// <summary>
-    /// Hides Flow at once and runs the work in the background, so a slow start (launching
-    /// Spotify can take seconds) doesn't hold the window open. Failures become a notification.
+    /// Starts playback in the background and returns at once, so a slow start (launching
+    /// Spotify can take seconds) never holds up Flow. Flow closes or stays open per the
+    /// "close after playing" setting; if it stays open, the list refreshes itself once the
+    /// song changes (see Main.OnPlaybackChanged). Failures become a notification.
     /// </summary>
-    Func<ActionContext, ValueTask<bool>> Hide(Func<Task> work) => _ =>
+    Func<ActionContext, ValueTask<bool>> Start(Func<Task> work) => _ =>
     {
         RunInBackground(work);
-        return ValueTask.FromResult(true);
+        return ValueTask.FromResult(_s.Settings.CloseAfterPlay);
     };
 
     void RunInBackground(Func<Task> work) => _ = Task.Run(async () =>

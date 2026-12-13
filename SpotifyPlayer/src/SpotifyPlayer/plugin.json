@@ -7,6 +7,6 @@
   "Version": "1.0.0",
   "Language": "csharp",
   "Website": "https://github.com",
-  "IcoPath": "Images\\app.svg",
+  "IcoPath": "Images\\app.png",
   "ExecuteFileName": "SpotifyPlayer.dll"
 }

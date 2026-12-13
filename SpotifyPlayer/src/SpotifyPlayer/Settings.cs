@@ -18,8 +18,17 @@ public class Settings
 
     public int RedirectPort { get; set; } = DefaultPort;
 
-    /// <summary>Shuffle on when a playlist, album or Liked Songs is started with Enter.</summary>
+    /// <summary>Shuffle on whenever a playlist or Liked Songs is started, including from a chosen song.</summary>
     public bool ShuffleOnPlay { get; set; } = true;
+
+    /// <summary>Repeat (all) on whenever the plugin starts music. Off leaves repeat as it is.</summary>
+    public bool RepeatOnPlay { get; set; } = true;
+
+    /// <summary>Close Flow after starting a song, playlist or album, or after play/pause on the now-playing result.</summary>
+    public bool CloseAfterPlay { get; set; }
+
+    /// <summary>Pinned playlists and albums (Spotify URIs; "liked" for Liked Songs), top first.</summary>
+    public List<string> Pinned { get; set; } = [];
 
     /// <summary>Base64 DPAPI blob of a serialized <see cref="TokenSet"/>. Never plain text.</summary>
     public string? ProtectedTokens { get; set; }

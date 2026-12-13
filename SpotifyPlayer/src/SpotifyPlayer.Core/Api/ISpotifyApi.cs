@@ -17,7 +17,7 @@ public interface ISpotifyApi
     Task PreviousAsync(CancellationToken ct);
     Task SeekAsync(int positionMs, CancellationToken ct);
     Task SetShuffleAsync(bool on, string? deviceId, CancellationToken ct);
-    Task SetRepeatAsync(RepeatMode mode, CancellationToken ct);
+    Task SetRepeatAsync(RepeatMode mode, string? deviceId, CancellationToken ct);
     Task SetVolumeAsync(int percent, CancellationToken ct);
     Task AddToQueueAsync(string uri, CancellationToken ct);
     Task TransferAsync(string deviceId, bool play, CancellationToken ct);
