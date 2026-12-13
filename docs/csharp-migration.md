@@ -1,35 +1,28 @@
-# Porting `repo` (RepoDashboard) to a C# plugin
+# Moving the plugins to C#
 
-Status: **not started**. This is the plan and reference for moving RepoDashboard from a
-Python JSON-RPC plugin to a native C# plugin. `repo` already runs as a persistent Python
-process (`python_v2`, see the README), which removes the per-keystroke startup and caches git
-results; the main remaining reason to port is the native WPF preview (§3). Nothing here has
-been compiled; code blocks are sketches to check against the real API before use.
+| Step | What                                                                    | State                     |
+| ---- | ----------------------------------------------------------------------- | ------------------------- |
+| 1    | `gb`, `zd`, `gz`, `code` in one plugin, [`ProjectLauncher`](../ProjectLauncher/) | written, not yet built    |
+| 2    | `repo` in the same plugin: list, cached git status, actions             | not started               |
+| 3    | `repo`'s native preview with a scrollable diff                          | not started               |
+| 4    | `wt` and `site`, after which the Python copies of shared code can go    | undecided                 |
 
-The measurements in §1 were taken before the switch to `python_v2`.
+`cheat` and `tcs` stay in Python. The all-Python version of the repo is the `v1-python` tag; to get
+one plugin back: `git checkout v1-python -- ZedOpener _shared`, then `./install-links.ps1`.
 
-Only `repo` is worth porting. `wt`, `site` and `cheat` run no git on their bare keyword and
-are already fast; they stay in Python.
+The rest of this document is the plan for `repo`. Its code blocks are sketches.
 
 ## 1. Why
 
-Measured on this machine (Git Bash `time`, bare `repo`, SVG preview):
+- **Per-keystroke startup.** A `"python"` plugin starts a new process on every keystroke: about
+  0.27 s for `repo` with git turned off (measured 2026-12-09 from Git Bash).
+- **Memory.** `"python_v2"` avoids the startup but keeps one `pythonw.exe` per plugin running; `repo`'s
+  holds about 24 MB. That is not wanted, so no other plugin moves to `python_v2`. A C# plugin also
+  stays loaded, but inside Flow's process, with no process or runtime of its own.
+- **Preview.** A JSON-RPC plugin can only show text or an image, which Flow caps at 320px high and
+  which can't scroll.
 
-| `status_limit` | Time   | Over no-git |
-| -------------- | ------ | ----------- |
-| 0              | 0.27 s | –           |
-| 5              | 0.37 s | +0.10 s     |
-| 10             | 0.52 s | +0.25 s     |
-
-Every keystroke starts a new Python (≈0.27 s) and one `git status` per repo (≈25 ms each,
-parallel). Nothing survives between keystrokes, so nothing can be cached. Flow adds a 150 ms
-search delay on top.
-
-A C# plugin is loaded into Flow's own process once. It removes the per-keystroke startup,
-can keep git results in memory and refresh them in the background, and can draw a real WPF
-preview instead of an SVG image.
-
-## 2. Environment (checked 2026-12-09)
+## 2. Environment (checked 2026-12-13)
 
 | Item                       | Found                                                                 |
 | -------------------------- | --------------------------------------------------------------------- |
@@ -38,7 +31,8 @@ preview instead of an SVG image.
 | Plugin API package         | `Flow.Launcher.Plugin` **5.3.2** (from `Flow.Launcher.deps.json`)      |
 | Interfaces present         | `IAsyncPlugin`, `IContextMenu`, `IResultUpdated`, `ISettingProvider`, `IAsyncReloadable`, `IPluginI18n`; `Result.PreviewPanel`; `IPublicAPI.LoadSettingJsonStorage` |
 | Built-in C# plugin example | `Plugins\Flow.Launcher.Plugin.Explorer\plugin.json`: `"Language": "csharp"`, `"ExecuteFileName": "<name>.dll"` |
-| .NET SDK                   | **only 5.0.202 installed: install the .NET 9 SDK first**              |
+| .NET SDK                   | 10.0.405, which builds the `net9.0-windows` target                    |
+| Search delay               | off (`SearchQueryResultsWithDelay`: false), so every keystroke queries |
 
 ## 3. What changes for the user
 
@@ -53,72 +47,21 @@ preview instead of an SVG image.
 
 ## 4. Project layout
 
+`repo` becomes a fifth keyword of `ProjectLauncher`, so it shares the folder search and launcher.
+New files in `ProjectLauncher/src/ProjectLauncher/`:
+
 ```
-RepoDashboard.CSharp/
-  RepoDashboard.CSharp.csproj
-  plugin.json
-  Images/app.png              (copy of RepoDashboard/Images/app.png)
-  Main.cs                     IAsyncPlugin, IContextMenu, IResultUpdated, ISettingProvider
-  Settings.cs                 persisted settings (LoadSettingJsonStorage)
-  Git/GitRunner.cs            starts git with no window, timeout, cancellation
-  Git/StatusParser.cs         porcelain v2 -z parser (port of repoinfo.status)
-  Git/RepoInfo.cs             numstat, last commit, stash count, fetch time, git dirs
-  Git/StatusCache.cs          per-repo cache + background refresh
-  Search/RepoSearch.cs        port of dirsearch.search_repos + match_score
-  Sites/Sites.cs              port of _shared/sites.py, reads _shared/sites.json
-  Launch/Launcher.cs          port of _shared/launch.py
-  Preview/RepoPreview.xaml(.cs)  the F1 panel
-  SettingsPanel.xaml(.cs)     settings UI
+Settings.cs            persisted settings (LoadSettingJsonStorage)
+SettingsPanel.cs       settings UI
+Git/GitRunner.cs       starts git with no window, timeout, cancellation
+Git/StatusParser.cs    porcelain v2 -z parser (port of repoinfo.status)
+Git/RepoInfo.cs        numstat, last commit, stash count, fetch time, git dirs
+Git/StatusCache.cs     per-repo cache + background refresh
+Sites.cs               port of _shared/sites.py, reads _shared/sites.json
+Preview/RepoPanel.cs   the F1 panel, code-only WPF like SpotifyPlayer's
 ```
 
-The Python `RepoDashboard/` stays in the repo until the C# one has replaced it. Give the C#
-plugin a **new GUID** and, while both exist, a different action keyword (e.g. `repo2`) so
-they can be compared side by side.
-
-### csproj (sketch)
-
-```xml
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <TargetFramework>net9.0-windows</TargetFramework>
-    <UseWPF>true</UseWPF>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <!-- Flow loads the plugin into its own AssemblyLoadContext. -->
-    <EnableDynamicLoading>true</EnableDynamicLoading>
-    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
-    <OutputPath>bin\$(Configuration)\</OutputPath>
-  </PropertyGroup>
-  <ItemGroup>
-    <!-- Flow supplies Flow.Launcher.Plugin.dll at runtime; don't ship a second copy. -->
-    <PackageReference Include="Flow.Launcher.Plugin" Version="5.3.2" ExcludeAssets="runtime" />
-  </ItemGroup>
-  <ItemGroup>
-    <None Include="plugin.json" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="Images\**" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
-</Project>
-```
-
-Check the `ExcludeAssets` / `Private=false` choice against how the built-in plugins ship
-(their folders contain no `Flow.Launcher.Plugin.dll`).
-
-### plugin.json
-
-```json
-{
-  "ID": "<new GUID>",
-  "ActionKeyword": "repo2",
-  "Name": "Repo Dashboard (C#)",
-  "Description": "Local git repos with live status; opens them in Zed, Git Bash or VS Code.",
-  "Author": "Local",
-  "Version": "2.0.0",
-  "Language": "csharp",
-  "Website": "https://github.com",
-  "IcoPath": "Images\\app.png",
-  "ExecuteFileName": "RepoDashboard.CSharp.dll"
-}
-```
+`ProjectSearch` also needs a repos-only search (port of `dirsearch.search_repos`).
 
 ## 5. API surface to use (verify signatures against 5.3.2)
 
@@ -141,7 +84,7 @@ public class Main : IAsyncPlugin, IContextMenu, IResultUpdated, ISettingProvider
 
     public async Task<List<Result>> QueryAsync(Query query, CancellationToken token)
     {
-        var repos = RepoSearch.Search(query.Search);           // cheap folder scan
+        var repos = ProjectSearch.Search(query.Search);           // cheap folder scan
         var results = repos.Select(r => ToResult(r, _cache.TryGet(r.Path))).ToList();
         // Kick off refreshes; when they land, push updated results for *this* query.
         _ = _cache.RefreshAsync(repos.Select(r => r.Path), token).ContinueWith(t =>
@@ -163,7 +106,7 @@ public class Main : IAsyncPlugin, IContextMenu, IResultUpdated, ISettingProvider
         IcoPath = "Images\\app.png",
         Score = repo.Score,
         ContextData = repo.Path,
-        PreviewPanel = new Lazy<UserControl>(() => new RepoPreview(repo.Path, _cache)),
+        PreviewPanel = new Lazy<UserControl>(() => new RepoPanel(repo.Path, _cache)),
         Action = _ => { Launcher.OpenGitBashAndZed(repo.Path); return true; },
     };
 
@@ -186,13 +129,13 @@ Points to confirm in the API:
 
 | Python                                 | C#                      | Notes |
 | -------------------------------------- | ----------------------- | ----- |
-| `_shared/dirsearch.py` `search_repos`, `match_score`, `DESCEND_INTO`, `NESTED_PENALTY` | `RepoSearch` | Keep identical scoring so results order doesn't change. |
+| `_shared/dirsearch.py` `search_repos`, `match_score`, `DESCEND_INTO`, `NESTED_PENALTY` | `ProjectSearch` | Keep identical scoring so results order doesn't change. |
 | `_shared/repoinfo.py` `git()`          | `GitRunner`             | `ProcessStartInfo { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true }`, `--no-optional-locks`, 3 s timeout, kill on cancel. |
 | `repoinfo.status()`                    | `StatusParser`          | `status --porcelain=v2 --branch -z`; rename record is followed by its orig path as a separate NUL record. |
 | `numstat`, `last_commit`               | `RepoInfo`              | Only for the previewed repo. |
 | `git_dirs`, `stash_count`, `last_fetch_time`, `head_branch`, `linked_worktrees` | `RepoInfo` | File reads, no git. |
 | `remote_web_url`                       | `RepoInfo`              | Same regexes; strip credentials. |
-| `_shared/repopreview.py`               | `RepoPreview.xaml`      | Same sections: branch/sync, staged/modified/untracked tiles, line totals + bar, last commit, fetch/stash, file list. Add a scrollable diff view. |
+| `_shared/repopreview.py`               | `RepoPanel`      | Same sections: branch/sync, staged/modified/untracked tiles, line totals + bar, last commit, fetch/stash, file list. Add a scrollable diff view. |
 | `_shared/sites.py`                     | `Sites`                 | Read the same `_shared/sites.json` (path from the repo root, see §8). |
 | `_shared/launch.py`                    | `Launcher`              | `wt.exe -p "Git Bash" -d <path>`, Zed CLI, `Code.exe`; same fallbacks. |
 | `SettingsTemplate.yaml`                | `Settings` + `SettingsPanel` | `MaxConcurrentGit` (default 4), `CacheSeconds` (default 30). |
@@ -212,20 +155,11 @@ Points to confirm in the API:
 
 ## 8. Build, install and the edit loop
 
-1. Install the .NET 9 SDK (`winget install Microsoft.DotNet.SDK.9`).
-2. `dotnet build RepoDashboard.CSharp -c Release` produces `RepoDashboard.CSharp/bin/Release/`.
-3. Link that output folder (not the project folder) into Flow's plugin directory. Extend
-   `install-links.ps1` so a plugin folder containing a `*.csproj` is linked from its
-   `bin\Release` instead.
-4. `_shared/sites.json` is found relative to the repo: resolve the junction target of the
-   plugin directory (or store the repo path in settings) and go up from `bin\Release`.
-5. Add `bin/` and `obj/` to `.gitignore`.
+Quit Flow → `dotnet build ProjectLauncher -c Release` → start Flow. Flow locks the plugin DLL while
+running. `./install-links.ps1` is only needed the first time.
 
-**Edit loop:** Flow locks the plugin DLL while running. Every change is: quit Flow → build →
-start Flow. Python edits, by contrast, apply on the next keystroke.
-
-Per this repo's `CLAUDE.md`, Claude does not run builds: you run `dotnet build` and paste
-errors back. Budget several round-trips for the first build.
+`_shared/sites.json` is outside the build output: resolve the plugin directory's junction target
+and go up from `ProjectLauncher\bin\plugin`.
 
 ## 9. Risks
 
@@ -235,24 +169,8 @@ errors back. Budget several round-trips for the first build.
    destabilise Flow. Wrap every task continuation.
 3. **API drift.** A future Flow major version may move to a new `Flow.Launcher.Plugin`
    major. 5.x has covered Flow 2.x so far.
-4. **Duplicated logic.** Repo search and sites handling exist in both Python (used by `gb`,
-   `zd`, `gz`, `code`, `wt`, `site`) and C#. A change to one must be mirrored.
-5. **Toolchain.** Adds the .NET SDK and a build step to a repo that is currently
-   standard-library Python with no build.
-6. **Git is still the cost per repo.** Caching hides it; LibGit2Sharp could avoid process
+4. **Duplicated logic.** Until step 4, folder search, launching, git queries and sites exist in both
+   Python (`wt`, `site`) and C#. A change to one must be mirrored.
+5. **Git is still the cost per repo.** Caching hides it; LibGit2Sharp could avoid process
    starts but adds a native dependency and is often slower than `git status` on large repos.
    Keep the git CLI.
-
-## 10. Phases
-
-1. Skeleton: csproj, `plugin.json` (`repo2`), `QueryAsync` returning search results with no
-   git. Build, link, see results in Flow.
-2. Git: `GitRunner`, `StatusParser`, `StatusCache`, `ResultsUpdated` push. Compare subtitles
-   with the Python plugin.
-3. Actions: Enter and context menu (Zed, Git Bash, VS Code, remote, live site, Vercel).
-4. Preview: XAML panel with the same sections as the SVG card, then a scrollable diff.
-5. Settings panel.
-6. Swap: give the C# plugin the `repo` keyword, remove `RepoDashboard/` (or keep it unlinked
-   as a fallback), update README.
-
-Effort: roughly 1,000 lines of C# + XAML.

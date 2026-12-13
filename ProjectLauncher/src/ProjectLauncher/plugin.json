@@ -1,0 +1,17 @@
+{
+  "ID": "E97B2FCB-0B28-4993-91CA-3BEF4F2FED99",
+  "ActionKeywords": [
+    "gb",
+    "zd",
+    "gz",
+    "code"
+  ],
+  "Name": "Project Launcher",
+  "Description": "Search project folders and open them in Git Bash (gb), Zed (zd), both (gz) or VS Code (code).",
+  "Author": "Local",
+  "Version": "1.0.0",
+  "Language": "csharp",
+  "Website": "https://github.com",
+  "IcoPath": "Images\\app.png",
+  "ExecuteFileName": "ProjectLauncher.dll"
+}

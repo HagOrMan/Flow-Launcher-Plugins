@@ -9,6 +9,8 @@
     A C# plugin keeps plugin.json in its sources and builds into <PluginName>\bin\plugin; that
     folder is linked instead. Flow locks the DLLs while running, so quit Flow before rebuilding.
 
+    Links into this repo whose plugin no longer exists are removed.
+
     PluginsDir is resolved in this order:
       1. -PluginsDir, if given
       2. $env:APPDATA\FlowLauncher\Plugins              (installed mode)
@@ -87,6 +89,19 @@ if (-not $plugins) {
     Write-Warning "No plugin directories found in $RepoRoot."
     return
 }
+
+# Remove links left behind by plugins that have since been deleted from this repo.
+Get-ChildItem -LiteralPath $target -Directory -Force |
+    Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint } |
+    ForEach-Object {
+        $source = $_.Target | Select-Object -First 1
+        if ($source -and $source.StartsWith("$RepoRoot\", [StringComparison]::OrdinalIgnoreCase) -and
+            -not (Test-Path -LiteralPath (Join-Path $source 'plugin.json'))) {
+            # Non-recursive: removes only the junction (see below).
+            [IO.Directory]::Delete($_.FullName, $false)
+            Write-Host "Removed $($_.FullName) (no plugin at $source)"
+        }
+    }
 
 $failed = 0
 foreach ($plugin in $plugins) {

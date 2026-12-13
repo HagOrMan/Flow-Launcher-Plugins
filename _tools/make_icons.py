@@ -1,8 +1,8 @@
 """Draw the 128x128 RGBA app.png icons for the plugins listed in ICONS.
 
 Usage (from anywhere):  python _tools/make_icons.py [Plugin ...]
-Overwrites <plugin>/Images/app.png, plus the SpotifyPlayer result icons
-(SpotifyPlayer/src/SpotifyPlayer/Images/*.png). Name plugins to draw only those.
+Overwrites <plugin>/Images/app.png, plus the result icons in ICON_SETS
+(<plugin>/src/<plugin>/Images/*.png). Name plugins to draw only those.
 Standard library only (zlib, struct, math).
 
 Shapes are signed distance functions (negative inside, in pixels); a pixel's
@@ -274,7 +274,6 @@ def site_launcher():
 ICONS = {
     "RepoDashboard": repo_dashboard,
     "DevCheatSheet": dev_cheat_sheet,
-    "VSCodeOpener": vscode_opener,
     "WorktreeCreator": worktree_creator,
     "SiteLauncher": site_launcher,
 }
@@ -483,6 +482,7 @@ SPOTIFY_ICONS = {
 # Plugin -> {file name: layers}. app.png icons from ICONS are added in main().
 ICON_SETS = {
     "SpotifyPlayer/src/SpotifyPlayer": SPOTIFY_ICONS,
+    "ProjectLauncher/src/ProjectLauncher": {"vscode": vscode_opener},
 }
 
 

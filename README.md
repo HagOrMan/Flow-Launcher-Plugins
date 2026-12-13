@@ -6,10 +6,7 @@ junction so edits here take effect without copying files.
 
 | Plugin                                | Keyword | Description                                                                                                                                                                             |
 | ------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [GitBashOpener](GitBashOpener/)       | `gb`    | Search project folders and open them in Windows Terminal with the Git Bash profile.                                                                                                     |
-| [ZedOpener](ZedOpener/)               | `zd`    | Same search; opens the folder in Zed.                                                                                                                                                   |
-| [GitBashZedOpener](GitBashZedOpener/) | `gz`    | Same search; opens the folder in both Git Bash and Zed.                                                                                                                                 |
-| [VSCodeOpener](VSCodeOpener/)         | `code`  | Same search; opens the folder in VS Code.                                                                                                                                               |
+| [ProjectLauncher](ProjectLauncher/) | `gb`, `zd`, `gz`, `code` | C# plugin. Searches project folders and opens them in Windows Terminal with the Git Bash profile (`gb`), Zed (`zd`), both (`gz`) or VS Code (`code`). Needs a build. |
 | [TeamClaudeServer](TeamClaudeServer/) | `tcs`   | Runs `teamclaude server` in a Windows Terminal Command Prompt tab.                                                                                                                      |
 | [RepoDashboard](RepoDashboard/)       | `repo`  | Lists git repos with branch and uncommitted-change count; opens them in Git Bash + Zed, or (context menu) Git Bash, Zed, VS Code or the GitHub page. F1 shows a colour git-status card. |
 | [WorktreeCreator](WorktreeCreator/)   | `wt`    | `wt <repo> <feature>` runs your `wt` bash function for that repo in a new Git Bash tab. F1 lists the repo's existing worktrees and what will be created.                                |
@@ -18,7 +15,7 @@ junction so edits here take effect without copying files.
 | [SpotifyPlayer](SpotifyPlayer/)   | `spo`   | C# plugin for Spotify Premium: now-playing pane with scrubber and controls, shuffle-play playlists, albums and Liked Songs, pick songs, and an editable Up next queue. Needs a build; see its README. |
 
 Shared code lives in [`_shared/`](_shared/): folder search (`dirsearch.py`), launching terminals
-and editors without console flashes (`launch.py`, used by every plugin), git queries
+and editors without console flashes (`launch.py`), git queries
 (`repoinfo.py`), the git-status preview used by `repo`, `wt` and `site` (`repopreview.py`), the
 persistent-process protocol used by `repo` (`flowrpc.py`) and the site list (`sites.py` +
 `sites.json`). Plans for a C# version of `repo` are in [`docs/`](docs/csharp-migration.md).
@@ -26,11 +23,13 @@ Each `main.py` resolves its
 junction back to this repo to import them, so these plugins only work when linked from the repo,
 not when copied out on their own.
 
-All plugins except SpotifyPlayer use Flow Launcher's Python JSON-RPC protocol and the Python
-standard library only, so they run under the Python configured in Flow Launcher with no
-`pip install`. SpotifyPlayer is a C# plugin: **quit Flow first**, then build it with
-`dotnet build SpotifyPlayer -c Release` (.NET 10 SDK) before running `install-links.ps1`, which
-links its `bin\plugin` output. The build refuses to run while Flow is open.
+SpotifyPlayer and ProjectLauncher are C# plugins that run inside Flow's own process. To build one,
+**quit Flow first**, then run `dotnet build <plugin> -c Release` (.NET 10 SDK), and then
+`install-links.ps1`, which links its `bin\plugin` output. The build refuses to run while Flow is open.
+
+The rest use Flow Launcher's Python JSON-RPC protocol and the Python standard library only, so they
+run under the Python configured in Flow Launcher with no `pip install`. The Python versions of `gb`,
+`zd`, `gz` and `code` are in the `v1-python` tag.
 
 ## Adding a new plugin
 
@@ -75,7 +74,8 @@ The script finds every top-level folder except `_template` and `.git` that conta
 - Portable mode (used if the above doesn't exist): `%LOCALAPPDATA%\FlowLauncher\app-<newest>\UserData\Plugins`
 
 Pass `-PluginsDir <path>` to override. Re-running is safe: existing junctions are replaced, and a
-real (non-junction) folder with the same name is left alone with a warning.
+real (non-junction) folder with the same name is left alone with a warning. Links into this repo whose
+plugin has been deleted are removed.
 
 If PowerShell refuses to run the script, allow it for the current session:
 
@@ -102,7 +102,7 @@ To restart, type `Restart Flow Launcher` in Flow, or quit it from the tray and s
 `Reload Plugin Data` refreshes plugin data without a full restart.
 
 - Flow runs whatever is checked out. If you switch to a branch with a half-finished plugin, that
-  is what `gb` runs.
+  is what Flow runs.
 - A plugin that crashes doesn't show an error in Flow; it just returns no results. If a keyword
   suddenly shows nothing, run the command-line test below to see the traceback.
 
@@ -111,13 +111,13 @@ To restart, type `Restart Flow Launcher` in Flow, or quit it from the tray and s
 Git Bash or PowerShell 7.3+:
 
 ```bash
-python GitBashOpener/main.py '{"method": "query", "parameters": [""]}'
+python SiteLauncher/main.py '{"method": "query", "parameters": [""]}'
 ```
 
 Windows PowerShell 5.1 strips the inner quotes when calling a native program, so they must be escaped:
 
 ```powershell
-python GitBashOpener/main.py '{\"method\": \"query\", \"parameters\": [\"\"]}'
+python SiteLauncher/main.py '{\"method\": \"query\", \"parameters\": [\"\"]}'
 ```
 
 It should print `{"result": [...]}` with no traceback.
@@ -139,7 +139,7 @@ To also test the junction and the `_shared` import, run the plugin through its l
 Plugins folder instead (portable mode shown):
 
 ```powershell
-python "$env:LOCALAPPDATA\FlowLauncher\app-2.1.4\UserData\Plugins\GitBashOpener\main.py" '{\"method\": \"query\", \"parameters\": [\"\"]}'
+python "$env:LOCALAPPDATA\FlowLauncher\app-2.1.4\UserData\Plugins\SiteLauncher\main.py" '{\"method\": \"query\", \"parameters\": [\"\"]}'
 ```
 
 ## Folder search (`gb`, `zd`, `gz`, `code`)
@@ -156,7 +156,8 @@ python "$env:LOCALAPPDATA\FlowLauncher\app-2.1.4\UserData\Plugins\GitBashOpener\
 
 - An existing directory path (`C:\Some\Folder`, `~/Downloads`) is offered as the top result.
 
-`SEARCH_ROOTS` and `DESCEND_INTO` are at the top of `_shared/dirsearch.py`.
+The rules are at the top of `ProjectLauncher/src/ProjectLauncher/ProjectSearch.cs`. `repo`, `wt` and
+`site` use the Python copy in `_shared/dirsearch.py`, so change both.
 
 `gb` runs `wt.exe -p "Git Bash" -d "<path>"`, so Windows Terminal needs a profile named exactly
 `Git Bash`. `zd` opens the folder with Zed's CLI, and `gz` does both. `code` starts VS Code's
@@ -264,7 +265,8 @@ The sheet format is described in [`DevCheatSheet/sheets/README.md`](DevCheatShee
 ## Icons
 
 `python _tools/make_icons.py` redraws `Images/app.png` for RepoDashboard, DevCheatSheet,
-VSCodeOpener, WorktreeCreator and SiteLauncher (128x128 RGBA, standard library only).
+WorktreeCreator and SiteLauncher, plus the result icons of SpotifyPlayer and ProjectLauncher's
+`vscode.png` (128x128 RGBA, standard library only).
 
 ## TeamClaude server (`tcs`)
 

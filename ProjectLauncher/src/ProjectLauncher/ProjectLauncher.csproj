@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Must match the runtime Flow Launcher ships with (Flow.Launcher.runtimeconfig.json). -->
+    <TargetFramework>net9.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>ProjectLauncher</RootNamespace>
+    <AssemblyName>ProjectLauncher</AssemblyName>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <!-- install-links.ps1 links this folder into Flow, whichever configuration was built last. -->
+    <OutputPath>..\..\bin\plugin\</OutputPath>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Flow supplies Flow.Launcher.Plugin.dll at runtime; a second copy would break type identity. -->
+    <PackageReference Include="Flow.Launcher.Plugin" Version="5.3.2" ExcludeAssets="runtime" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="plugin.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Images\*.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!--
+    Flow locks the DLLs in bin\plugin while it runs, so a build would fail late with
+    file-in-use errors. Fail first with the fix instead. Pass -p:SkipFlowCheck=true to
+    build somewhere else (e.g. -p:OutputPath=...) while Flow is running.
+  -->
+  <Target Name="EnsureFlowIsClosed" BeforeTargets="BeforeBuild" Condition="'$(OS)' == 'Windows_NT' and '$(SkipFlowCheck)' != 'true'">
+    <!-- Full path to findstr: in Git Bash, PATH can resolve tools to their Unix namesakes. -->
+    <Exec Command="tasklist /FI &quot;IMAGENAME eq Flow.Launcher.exe&quot; /NH | &quot;%SystemRoot%\System32\findstr.exe&quot; /I /C:&quot;Flow.Launcher.exe&quot; &gt;NUL"
+          IgnoreExitCode="true" StandardOutputImportance="low" EchoOff="true">
+      <Output TaskParameter="ExitCode" PropertyName="_FlowRunningExitCode" />
+    </Exec>
+    <Error Condition="'$(_FlowRunningExitCode)' == '0'"
+           Text="Quit Flow Launcher before building ProjectLauncher (tray icon → right-click → Exit). Flow locks the plugin DLLs in bin\plugin. Start Flow again after the build." />
+  </Target>
+</Project>
