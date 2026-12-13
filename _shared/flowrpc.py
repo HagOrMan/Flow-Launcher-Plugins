@@ -10,8 +10,10 @@ sends (read from Flow 2.1.4's JsonRPCPluginV2.cs):
                                   ...); settings is SettingsTemplate.yaml's
                                   values. Reply {"result": [items]}.
 - context_menu([context_data])    reply {"result": [items]}
-- <action>(parameters)            the method a result's JsonRPCAction names,
-                                  called when it is picked. Reply {"hide": bool}.
+- <action>([parameters])          the method a result's JsonRPCAction names,
+                                  called when it is picked. The whole
+                                  parameters list arrives as one argument.
+                                  Reply {"hide": bool}.
 - close()                         before Flow kills the process
 - $/cancelRequest                 when a newer keystroke supersedes a query
 
@@ -94,6 +96,9 @@ def serve(methods, result_methods, on_settings=None, log_name="flow-plugin"):
                 text = query.get("search", "") if isinstance(query, dict) else (query or "")
                 reply(msg_id, {"result": methods["query"](text)})
             elif name in methods:
+                # An action's parameters list arrives nested: params is [[...]].
+                if name not in result_methods and len(args) == 1 and isinstance(args[0], list):
+                    args = args[0]
                 output = methods[name](*args)
                 reply(msg_id, {"result": output} if name in result_methods else {"hide": True})
             else:
