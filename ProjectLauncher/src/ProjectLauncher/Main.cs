@@ -66,7 +66,7 @@ public class Main : IAsyncPlugin, IContextMenu, IResultUpdated
     {
         Title = project.Title,
         SubTitle = $"Open in {opener.Label}: {project.Path}",
-        IcoPath = opener.Icon,
+        IcoPath = Icons.Ready(opener.Icon),
         Score = project.Score,
         ContextData = project.Path,
         Action = _ => Launcher.TryOpen(_context.API, opener.Open, project.Path),

@@ -16,11 +16,7 @@ sealed record NewWorktree(string Repo, string Slug, string Target);
 /// </summary>
 sealed class WorktreeList(IPublicAPI api, RepoCache cache)
 {
-    /// <summary>For a result where Enter only helps with typing.</summary>
     const string Icon = @"Images\worktree.png";
-
-    /// <summary>The same icon with a glow, for a result where Enter creates or opens something.</summary>
-    const string ReadyIcon = @"Images\worktree-ready.png";
 
     /// <summary>Must match the default of WT_ROOT in worktrees.bashrc.</summary>
     static readonly string Root = Path.Combine(
@@ -100,7 +96,7 @@ sealed class WorktreeList(IPublicAPI api, RepoCache cache)
             {
                 Title = $"Already exists: {name}",
                 SubTitle = $"Enter opens it in Git Bash + Zed: {target}",
-                IcoPath = ReadyIcon,
+                IcoPath = Icons.Ready(Icon),
                 Score = repo.Score,
                 ContextData = target,
                 PreviewPanel = new Lazy<UserControl>(() => new RepoPanel(new Project(name, target, repo.Score), cache)),
@@ -113,7 +109,7 @@ sealed class WorktreeList(IPublicAPI api, RepoCache cache)
         {
             Title = $"New worktree: {name}",
             SubTitle = $"Enter creates it: branch {slug} • {target} • → for options",
-            IcoPath = ReadyIcon,
+            IcoPath = Icons.Ready(Icon),
             Score = repo.Score,
             ContextData = plan,
             PreviewPanel = new Lazy<UserControl>(() => new WorktreePanel(repo, cache, plan)),
@@ -126,7 +122,7 @@ sealed class WorktreeList(IPublicAPI api, RepoCache cache)
 
     public List<Result> Menu(NewWorktree tree) =>
         MenuItems.InOrder(Variants
-            .Select(v => MenuItems.Open(api, v.Title, string.Join(' ', new[] { "wt", tree.Slug }.Concat(v.Flags)), ReadyIcon,
+            .Select(v => MenuItems.Open(api, v.Title, string.Join(' ', new[] { "wt", tree.Slug }.Concat(v.Flags)), Icon,
                 path => Create(path, tree.Slug, v.Flags), tree.Repo))
             .ToList());
 }

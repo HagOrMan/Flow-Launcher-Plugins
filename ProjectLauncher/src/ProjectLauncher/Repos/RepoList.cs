@@ -64,7 +64,7 @@ sealed class RepoList(IPublicAPI api, RepoCache cache, Action<ResultUpdatedEvent
         {
             Title = repo.Title,
             SubTitle = subtitle,
-            IcoPath = @"Images\repo.png",
+            IcoPath = Icons.Ready(@"Images\repo.png"),
             Score = repo.Score,
             ContextData = repo.Path,
             // Flow otherwise identifies a result by its subtitle too, which changes with the status.

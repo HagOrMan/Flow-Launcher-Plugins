@@ -69,7 +69,7 @@ sealed partial class Handler
         {
             Title = p.Name,
             SubTitle = $"{PinnedLabel(PinKey(p))}{Format.Songs(p.TrackCount)} · {owner} · Enter: {(_s.Settings.ShuffleOnPlay ? "shuffle play" : "play")} · Tab: browse songs",
-            IcoPath = p.Art.Small ?? (p.IsLikedSongs ? Icons.Liked : Icons.Playlist),
+            IcoPath = p.Art.Small ?? Icons.Ready(p.IsLikedSongs ? Icons.Liked : Icons.Playlist),
             Score = score,
             AddSelectedCount = false,
             ContextData = p,
@@ -163,7 +163,7 @@ sealed partial class Handler
         {
             Title = a.Name,
             SubTitle = $"{PinnedLabel(a.Uri)}{a.Artists} · {Format.Songs(a.TrackCount)}{(year is null ? "" : " · " + year)} · Enter: play · Tab: browse songs",
-            IcoPath = a.Art.Small ?? Icons.Album,
+            IcoPath = a.Art.Small ?? Icons.Ready(Icons.Album),
             Score = score,
             AddSelectedCount = false,
             ContextData = a,
@@ -211,7 +211,7 @@ sealed partial class Handler
         {
             Title = t.Name,
             SubTitle = $"{t.Artists}{(t.AlbumName is { } al && r.Source.Album is null ? " · " + al : "")} · {Format.Time(t.DurationMs)}{queued}",
-            IcoPath = t.Art.Small ?? Icons.App,
+            IcoPath = t.Art.Small ?? Icons.Ready(Icons.App),
             Score = score,
             AddSelectedCount = false,
             ContextData = r,
@@ -245,7 +245,7 @@ sealed partial class Handler
     {
         Title = title,
         SubTitle = "Enter: play",
-        IcoPath = icon,
+        IcoPath = Icons.Ready(icon),
         Score = score,
         AddSelectedCount = false,
         PreviewPanel = NowPlayingPreview(),
@@ -256,7 +256,7 @@ sealed partial class Handler
     {
         Title = title,
         SubTitle = sub,
-        IcoPath = icon,
+        IcoPath = action is null ? icon : Icons.Ready(icon),
         Score = int.MaxValue,
         AddSelectedCount = false,
         AsyncAction = action ?? (_ => ValueTask.FromResult(false)),

@@ -8,6 +8,12 @@ static class Icons
 
     public static string Full(string relative) => System.IO.Path.Combine(PluginDirectory, relative);
 
+    /// <summary>
+    /// The glowing version of an icon, for a result where Enter does something. Without the glow Enter
+    /// only opens a sub-list, or does nothing. _tools/make_icons.py draws both.
+    /// </summary>
+    public static string Ready(string icon) => icon.Replace(".png", "-ready.png");
+
     public const string App = @"Images\app.png";
     public const string Play = @"Images\play.png";
     public const string Pause = @"Images\pause.png";

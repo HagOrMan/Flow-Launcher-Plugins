@@ -144,7 +144,7 @@ sealed partial class Handler
             {
                 Title = "Nothing playing",
                 SubTitle = "Enter: resume on this PC · Tab: browse playlists",
-                IcoPath = Icons.App,
+                IcoPath = Icons.Ready(Icons.App),
                 Score = 2000,
                 RecordKey = "nowplaying",
                 AutoCompleteText = _s.Q("pl"),
@@ -158,7 +158,7 @@ sealed partial class Handler
         {
             Title = item.Name,
             SubTitle = $"{(st.IsPlaying ? "▶" : "⏸")} {item.Artists}{(item.AlbumName is { } a ? " · " + a : "")} · Enter: {(st.IsPlaying ? "pause" : "play")}",
-            IcoPath = item.Art.Small ?? Icons.App,
+            IcoPath = item.Art.Small ?? Icons.Ready(Icons.App),
             RoundedIcon = false,
             Score = 2000,
             RecordKey = "nowplaying",
@@ -179,7 +179,7 @@ sealed partial class Handler
     {
         Title = title,
         SubTitle = sub,
-        IcoPath = icon,
+        IcoPath = Icons.Ready(icon),
         RecordKey = key,
         AddSelectedCount = false,
         PreviewPanel = NowPlayingPreview(),
@@ -221,7 +221,7 @@ sealed partial class Handler
     {
         Title = title,
         SubTitle = sub,
-        IcoPath = icon,
+        IcoPath = Icons.Ready(icon),
         RecordKey = key,
         AddSelectedCount = false,
         PreviewPanel = NowPlayingPreview(),

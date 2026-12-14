@@ -12,7 +12,8 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "_shared"))
 import launch  # noqa: E402
 
-ICON = "Images\\app.png"
+# With a glow: Enter does something.
+READY_ICON = "Images\\app-ready.png"
 WT_PROFILE = "Command Prompt"
 # Passed as separate tokens so cmd receives `/k teamclaude server` unquoted.
 COMMAND = ["teamclaude", "server"]
@@ -23,7 +24,7 @@ def query(q):
         {
             "Title": "Start TeamClaude server",
             "SubTitle": "Windows Terminal (" + WT_PROFILE + "): " + " ".join(COMMAND),
-            "IcoPath": ICON,
+            "IcoPath": READY_ICON,
             "Score": 100,
             "JsonRPCAction": {
                 "method": "run_server",

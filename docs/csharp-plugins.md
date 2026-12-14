@@ -52,6 +52,9 @@ the build refuses to start. `install-links.ps1` is only needed the first time.
   give the plugin a new `ID`.
 - **Results are sorted by `Score`**, and Flow raises ones that are picked often. To keep an order, give
   every result a score.
+- **Make the icon glow when Enter does something**: wrap it in `Icons.Ready(...)`, and add its `-ready`
+  version to `_tools/make_icons.py`. Leave it plain when Enter only fills in the query, opens a sub-list or
+  does nothing.
 - **Set `RecordKey`** when a subtitle changes, such as a git status. Flow otherwise identifies a result by
   its title and subtitle.
 - **Show what is known at once**, then push an update through `IResultUpdated` when fresh data differs.

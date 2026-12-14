@@ -9,7 +9,7 @@ static class MenuItems
     {
         Title = title,
         SubTitle = subtitle,
-        IcoPath = icon,
+        IcoPath = Icons.Ready(icon),
         Action = _ => Launcher.TryOpen(api, open, path),
     };
 
@@ -17,7 +17,7 @@ static class MenuItems
     {
         Title = title,
         SubTitle = url,
-        IcoPath = icon,
+        IcoPath = Icons.Ready(icon),
         Action = _ =>
         {
             api.OpenUrl(url);

@@ -114,7 +114,7 @@ sealed class SiteList(IPublicAPI api, SiteConfig sites, RepoCache cache, Action<
             SubTitle = check is not null
                 ? UpSubtitle(target, check)
                 : target.Site.LiveUrl ?? "No live URL yet; add \"url\" in sites.json" + (url is null ? "" : $". Enter opens {url}"),
-            IcoPath = Icon,
+            IcoPath = url is null ? Icon : Icons.Ready(Icon),
             Score = score,
             ContextData = target,
             // Flow otherwise identifies a result by its subtitle too, which changes with the check.

@@ -22,6 +22,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(PLUGIN_DIR), "_shared"))
 import launch  # noqa: E402
 
 ICON = "Images\\app.png"
+# The same icon with a glow, for results where Enter does something rather than fills in the query.
+READY_ICON = "Images\\app-ready.png"
 KEYWORD = "cheat"
 SHEETS_DIR = os.path.join(PLUGIN_DIR, "sheets")
 HOME = os.path.expanduser("~")
@@ -285,7 +287,7 @@ def _result(entry, score):
     return {
         "Title": TITLE_PREFIX.get(entry.shell, "") + entry.command,
         "SubTitle": "[" + entry.topic + "] " + entry.description,
-        "IcoPath": ICON,
+        "IcoPath": READY_ICON,
         "Score": score,
         "Preview": {"Description": _preview(entry)},
         "ContextData": [entry.copy, entry.path, entry.line, alias_expansion(entry)],
@@ -370,7 +372,7 @@ def context_menu(data):
         {
             "Title": "Copy Command",
             "SubTitle": copy,
-            "IcoPath": ICON,
+            "IcoPath": READY_ICON,
             "JsonRPCAction": {"method": "copy_to_clipboard", "parameters": [copy], "dontHideAfterAction": False},
         }
     ]
@@ -378,14 +380,14 @@ def context_menu(data):
         items.append({
             "Title": "Copy Expanded Command",
             "SubTitle": expansion,
-            "IcoPath": ICON,
+            "IcoPath": READY_ICON,
             "JsonRPCAction": {"method": "copy_to_clipboard", "parameters": [expansion], "dontHideAfterAction": False},
         })
     if path:
         items.append({
             "Title": "Open Sheet in Zed",
             "SubTitle": path + (":" + str(line) if line else ""),
-            "IcoPath": ICON,
+            "IcoPath": READY_ICON,
             "JsonRPCAction": {"method": "open_sheet_in_zed", "parameters": [path, line], "dontHideAfterAction": False},
         })
     return items

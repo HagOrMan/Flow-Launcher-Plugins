@@ -2,7 +2,7 @@
 
 Usage (from anywhere):  python _tools/make_icons.py [Plugin ...]
 Overwrites <plugin>/Images/app.png, plus the result icons in ICON_SETS
-(<plugin>/src/<plugin>/Images/*.png). Name plugins to draw only those.
+(<folder>/Images/*.png). Name plugins to draw only those.
 Standard library only (zlib, struct, math).
 
 Shapes are signed distance functions (negative inside, in pixels); a pixel's
@@ -197,6 +197,53 @@ def png_bytes(rows):
             + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
 
 
+def read_png(path):
+    """Rows of RGBA bytes. Only reads 128x128, 8-bit RGBA, non-interlaced files."""
+    with open(path, "rb") as f:
+        data = f.read()
+    header, packed = None, b""
+    at = 8
+    while at < len(data):
+        length, tag = struct.unpack(">I4s", data[at:at + 8])
+        body = data[at + 8:at + 8 + length]
+        if tag == b"IHDR":
+            header = struct.unpack(">IIBBBBB", body)
+        elif tag == b"IDAT":
+            packed += body
+        at += length + 12
+    if header != (SIZE, SIZE, 8, 6, 0, 0, 0):
+        raise ValueError(path + " is not a 128x128 8-bit RGBA PNG")
+
+    raw = zlib.decompress(packed)
+    stride = SIZE * 4
+    rows = []
+    above = bytearray(stride)
+    for y in range(SIZE):
+        start = y * (stride + 1)
+        kind = raw[start]
+        row = bytearray(raw[start + 1:start + 1 + stride])
+        for i in range(stride):
+            a = row[i - 4] if i >= 4 else 0
+            b = above[i]
+            c = above[i - 4] if i >= 4 else 0
+            if kind == 1:
+                predicted = a
+            elif kind == 2:
+                predicted = b
+            elif kind == 3:
+                predicted = (a + b) // 2
+            elif kind == 4:
+                p = a + b - c
+                # min keeps the first of equals, which is the order PNG prescribes.
+                predicted = min((a, b, c), key=lambda v: abs(p - v))
+            else:
+                predicted = 0
+            row[i] = (row[i] + predicted) & 0xFF
+        rows.append(row)
+        above = row
+    return rows
+
+
 # ------------------------------------------------------------------- icons
 
 BACKGROUND = rounded_rect(64, 64, 56, 56, 24)
@@ -271,23 +318,63 @@ def site_launcher():
     ]
 
 
-def glowing(draw):
-    """The icon a little smaller, inside a bright ring that fades outwards: Enter will do something."""
+def _glow(tile, gap=0):
+    """Bright ring around a tile that fades outwards. A gap sets it off from a tile of a similar green."""
+    red, green, blue, _ = hex_rgba("#3DDC84")
+    reach = 16
+    solid = gap + 5
+
+    def color(x, y):
+        distance = tile(x, y)
+        fade = max(0.0, min(1.0, 1 - (distance - solid) / (reach - solid)))
+        if gap:
+            fade *= max(0.0, min(1.0, distance - gap + 0.5))
+        return (red, green, blue, fade)
+    return (rounded(tile, reach), color)
+
+
+def glowing(draw, gap=0):
+    """The icon a little smaller, with a glow: Enter will do something."""
     k = 0.82
 
     def shrink(sdf):
         return lambda x, y: sdf(64 + (x - 64) / k, 64 + (y - 64) / k) * k
 
-    tile = shrink(BACKGROUND)
-    red, green, blue, _ = hex_rgba("#3DDC84")
+    def layers():
+        return [_glow(shrink(BACKGROUND), gap)] + [(shrink(sdf), color) for sdf, color in draw()]
+    return layers
 
-    def glow(x, y):
-        # Solid for the first 5px outside the tile, then fading out over the next 11.
-        fade = max(0.0, min(1.0, 1 - (tile(x, y) - 5) / 11))
-        return (red, green, blue, fade)
+
+def glowing_image(path):
+    """Like glowing, for an icon this script doesn't draw: a 128x128 tile with 4px margins, relative to the repo."""
+    k = 46 / 60  # gives the tile the same size as in glowing
 
     def layers():
-        return [(rounded(tile, 16), glow)] + [(shrink(sdf), color) for sdf, color in draw()]
+        rows = read_png(os.path.join(REPO_ROOT, *path.split("/")))
+
+        def pixel(x, y):
+            if not (0 <= x < SIZE and 0 <= y < SIZE):
+                return (0, 0, 0, 0)
+            return rows[y][x * 4:x * 4 + 4]
+
+        def color(x, y):
+            # Bilinear, weighted by alpha so transparent pixels don't darken the edge.
+            sx, sy = 64 + (x - 64) / k - 0.5, 64 + (y - 64) / k - 0.5
+            left, top = math.floor(sx), math.floor(sy)
+            fx, fy = sx - left, sy - top
+            total = [0.0, 0.0, 0.0, 0.0]
+            for px, py, weight in ((left, top, (1 - fx) * (1 - fy)), (left + 1, top, fx * (1 - fy)),
+                                   (left, top + 1, (1 - fx) * fy), (left + 1, top + 1, fx * fy)):
+                r, g, b, a = pixel(px, py)
+                a = a / 255 * weight
+                total = [total[0] + r * a, total[1] + g * a, total[2] + b * a, total[3] + a]
+            alpha = total[3]
+            if alpha == 0:
+                return (0, 0, 0, 0.0)
+            return (total[0] / alpha, total[1] / alpha, total[2] / alpha, alpha)
+
+        tile = rounded_rect(64, 64, 60 * k, 60 * k, 28 * k)
+        return [_glow(tile), (lambda x, y: -1.0, color)]
     return layers
 
 
@@ -496,16 +583,27 @@ SPOTIFY_ICONS = {
     "pending": sp_pending,
 }
 
-# Plugin -> {file name: layers}. app.png icons from ICONS are added in main().
+# Plugin -> {file name: layers}. app.png icons from ICONS are added in main(). A "-ready" icon is the
+# glowing version, for results where Enter does something.
 ICON_SETS = {
-    "SpotifyPlayer/src/SpotifyPlayer": SPOTIFY_ICONS,
+    "SpotifyPlayer/src/SpotifyPlayer": {
+        **SPOTIFY_ICONS,
+        **{name + "-ready": glowing(draw, gap=5) for name, draw in SPOTIFY_ICONS.items()},
+    },
     "ProjectLauncher/src/ProjectLauncher": {
         "vscode": vscode_opener,
+        "vscode-ready": glowing(vscode_opener),
         "repo": repo_dashboard,
+        "repo-ready": glowing(repo_dashboard),
         "worktree": worktree_creator,
         "worktree-ready": glowing(worktree_creator),
         "site": site_launcher,
+        "site-ready": glowing(site_launcher, gap=5),
+        **{name + "-ready": glowing_image("ProjectLauncher/src/ProjectLauncher/Images/" + name + ".png")
+           for name in ("git-bash", "git-bash-zed", "zed")},
     },
+    "DevCheatSheet": {"app-ready": glowing(dev_cheat_sheet, gap=5)},
+    "TeamClaudeServer": {"app-ready": glowing_image("TeamClaudeServer/Images/app.png")},
 }
 
 

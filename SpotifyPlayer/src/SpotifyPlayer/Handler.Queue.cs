@@ -75,7 +75,7 @@ sealed partial class Handler
             {
                 Title = "Clear Up next",
                 SubTitle = $"Remove all {items.Count} songs you queued here",
-                IcoPath = Icons.Refresh,
+                IcoPath = Icons.Ready(Icons.Refresh),
                 Score = 0,
                 AddSelectedCount = false,
                 PreviewPanel = NowPlayingPreview(),
@@ -97,7 +97,7 @@ sealed partial class Handler
     {
         Title = $"{r.Index + 1}. {r.Item.Name}",
         SubTitle = $"{r.Item.Artists} · Up next · Enter: play now · Ctrl+Enter: remove · Shift+Enter: move",
-        IcoPath = r.Item.ImageUrl ?? Icons.Queue,
+        IcoPath = r.Item.ImageUrl ?? Icons.Ready(Icons.Queue),
         Score = score,
         AddSelectedCount = false,
         ContextData = r,
@@ -145,19 +145,20 @@ sealed partial class Handler
         var score = 1000;
         foreach (var d in devices)
         {
+            var canSwitch = d.Id is not null && !d.IsActive && !d.IsRestricted;
             results.Add(new Result
             {
                 Title = d.Name,
                 SubTitle = $"{d.Type}{(d.IsActive ? " · playing here" : "")}{(d.IsRestricted ? " · can't be controlled" : "")}",
-                IcoPath = Icons.Device,
+                IcoPath = canSwitch ? Icons.Ready(Icons.Device) : Icons.Device,
                 Score = score--,
                 AddSelectedCount = false,
                 PreviewPanel = NowPlayingPreview(),
                 AsyncAction = async _ =>
                 {
-                    if (d.Id is null || d.IsActive || d.IsRestricted)
+                    if (!canSwitch)
                         return false;
-                    await Ui.Safe(Api, () => _s.Player.TransferAsync(d.Id));
+                    await Ui.Safe(Api, () => _s.Player.TransferAsync(d.Id!));
                     await Task.Delay(400);
                     Api.ReQuery(false);
                     return false;
@@ -170,7 +171,7 @@ sealed partial class Handler
             {
                 Title = "No devices found",
                 SubTitle = "Enter: start Spotify on this PC",
-                IcoPath = Icons.Warning,
+                IcoPath = Icons.Ready(Icons.Warning),
                 Score = score,
                 Action = _ =>
                 {
@@ -204,7 +205,7 @@ sealed partial class Handler
         {
             Title = $"Volume {v}%",
             SubTitle = current is { } now ? $"Now {now}%{(st?.Device is { } d ? " on " + d.Name : "")}" : "Enter: set",
-            IcoPath = Icons.Volume,
+            IcoPath = Icons.Ready(Icons.Volume),
             Score = score--,
             AddSelectedCount = false,
             ProgressBar = v,
@@ -231,7 +232,7 @@ sealed partial class Handler
             {
                 Title = $"Seek to {Format.Time(position.Value)}",
                 SubTitle = $"{item.Name} · {Format.Time(item.DurationMs)} long",
-                IcoPath = Icons.Next,
+                IcoPath = Icons.Ready(Icons.Next),
                 Score = 1000,
                 ProgressBar = item.DurationMs > 0 ? (int)(100L * position.Value / item.DurationMs) : 0,
                 ProgressBarColor = GreenBar,
@@ -311,7 +312,7 @@ sealed partial class Handler
     {
         Title = "Add all to Up next",
         SubTitle = name,
-        IcoPath = Icons.Queue,
+        IcoPath = Icons.Ready(Icons.Queue),
         AsyncAction = async _ =>
         {
             await Ui.Safe(Api, async () =>
@@ -356,7 +357,7 @@ sealed partial class Handler
     {
         Title = title,
         SubTitle = sub,
-        IcoPath = icon,
+        IcoPath = Icons.Ready(icon),
         Action = _ => action(),
     };
 }

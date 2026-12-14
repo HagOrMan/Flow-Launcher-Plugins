@@ -118,7 +118,7 @@ public class Main : IAsyncPlugin, IContextMenu, ISettingProvider, IDisposable
     {
         Title = "Set up Spotify",
         SubTitle = "Enter: open settings. Under Plugins → Spotify Player, paste your Spotify app's Client ID",
-        IcoPath = Icons.Settings,
+        IcoPath = Icons.Ready(Icons.Settings),
         Action = _ =>
         {
             _s!.Api.OpenSettingDialog();
@@ -130,7 +130,7 @@ public class Main : IAsyncPlugin, IContextMenu, ISettingProvider, IDisposable
     {
         Title = "Connect to Spotify",
         SubTitle = reason ?? "Enter: sign in with Spotify in your browser",
-        IcoPath = Icons.Login,
+        IcoPath = Icons.Ready(Icons.Login),
         Action = _ =>
         {
             Task.Run(() => ConnectAsync(_s!));

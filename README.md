@@ -11,6 +11,10 @@ junction so edits here take effect without copying files.
 | [DevCheatSheet](DevCheatSheet/)       | `cheat` | Searches the Markdown cheat sheets in `DevCheatSheet/sheets/` and your `~/bash_helpers` aliases; Enter copies the command. F1 shows the full description, source and function bodies.   |
 | [SpotifyPlayer](SpotifyPlayer/)   | `spo`   | C# plugin for Spotify Premium: now-playing pane with scrubber and controls, shuffle-play playlists, albums and Liked Songs, pick songs, and an editable Up next queue. Needs a build; see its README. |
 
+In every plugin, a glowing icon means Enter does something. A plain icon means it only fills in the query,
+opens a sub-list or does nothing. Cover art in `spo` never glows: Enter plays it, except for the songs in
+`spo q` marked as read-only or already sent.
+
 [`_shared/`](_shared/) holds `launch.py`, which starts terminals and editors without console flashes for the
 Python plugins.
 How the C# plugins are built, and when to choose C# over Python, is in [`docs/csharp-plugins.md`](docs/csharp-plugins.md).
@@ -195,8 +199,8 @@ The tab stays open afterwards, in the new worktree if it worked. Right Arrow add
 `--no-code` / `--no-install` variants. If the worktree already exists, Enter opens it in
 Git Bash + Zed instead, and Right Arrow has the same actions as in `repo`.
 
-A glowing icon means Enter creates or opens something. Without the glow, Enter only fills in the
-repo's name, or does nothing because the feature name is still to be typed.
+The icon glows once Enter would create or open something. Until then Enter only fills in the repo's name, or
+does nothing because the feature name is still to be typed.
 
 **F1** shows:
 
@@ -255,9 +259,9 @@ The sheet format is described in [`DevCheatSheet/sheets/README.md`](DevCheatShee
 
 ## Icons
 
-`python _tools/make_icons.py` redraws `Images/app.png` for DevCheatSheet,
-plus the result icons of SpotifyPlayer and ProjectLauncher's `vscode.png`, `repo.png`,
-`worktree.png`, `worktree-ready.png` and `site.png` (128x128 RGBA, standard library only).
+`python _tools/make_icons.py` redraws `Images/app.png` for DevCheatSheet, the result icons of SpotifyPlayer,
+ProjectLauncher's `vscode.png`, `repo.png`, `worktree.png` and `site.png`, and the glowing `*-ready.png`
+version of every icon that needs one (128x128 RGBA, standard library only).
 
 ## TeamClaude server (`tcs`)
 
