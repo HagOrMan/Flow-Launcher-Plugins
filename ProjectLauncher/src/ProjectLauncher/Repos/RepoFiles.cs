@@ -27,6 +27,56 @@ static class RepoFiles
         return (own, common);
     }
 
+    /// <summary>False for a linked worktree or submodule, where .git is a file.</summary>
+    public static bool IsMainCheckout(string path) => Directory.Exists(Path.Combine(path, ".git"));
+
+    /// <summary>The checked-out branch, "detached @ hash", or null if it can't be read.</summary>
+    public static string? HeadBranch(string path) => GitDirs(path) is { } dirs ? ReadHead(dirs.Own) : null;
+
+    static string? ReadHead(string gitDir)
+    {
+        const string branchPrefix = "ref: refs/heads/";
+        if (FirstLine(Path.Combine(gitDir, "HEAD")) is not { Length: > 0 } head)
+            return null;
+        if (head.StartsWith(branchPrefix))
+            return head[branchPrefix.Length..];
+        return $"detached @ {head[..Math.Min(7, head.Length)]}";
+    }
+
+    /// <summary>
+    /// The repo's linked worktrees, by name. Exists is false for one whose folder was deleted without
+    /// `git worktree remove`.
+    /// </summary>
+    public static List<(string Path, string? Branch, bool Exists)> LinkedWorktrees(string path)
+    {
+        var trees = new List<(string Path, string? Branch, bool Exists)>();
+        if (GitDirs(path) is not { } dirs)
+            return trees;
+        foreach (var admin in Folders(Path.Combine(dirs.Common, "worktrees")))
+        {
+            // Holds "<worktree>/.git", relative to this folder if worktree.useRelativePaths is set.
+            if (FirstLine(Path.Combine(admin, "gitdir")) is not { Length: > 0 } dotGit
+                || Path.GetDirectoryName(Path.GetFullPath(Path.Combine(admin, dotGit))) is not { } tree)
+                continue;
+            trees.Add((tree, ReadHead(admin), Directory.Exists(tree)));
+        }
+        return trees;
+    }
+
+    static string[] Folders(string path)
+    {
+        try
+        {
+            return Directory.Exists(path)
+                ? Directory.GetDirectories(path).Order(StringComparer.OrdinalIgnoreCase).ToArray()
+                : [];
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+
     /// <summary>The browser URL of the origin remote, or null if there isn't one.</summary>
     public static string? RemoteWebUrl(string path)
     {

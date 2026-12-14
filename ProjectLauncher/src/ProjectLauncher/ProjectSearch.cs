@@ -11,8 +11,6 @@ sealed record Project(string Title, string Path, int Score);
 /// inside. A top-level folder that is not a repo (e.g. worktrees) is a container, and its children
 /// are offered as projects too. Repos in <see cref="DescendInto"/> are the exception: they are
 /// offered themselves and their children are offered as well.
-///
-/// wt and site use the Python version, _shared/dirsearch.py; keep the rules and scores the same.
 /// </summary>
 static class ProjectSearch
 {
@@ -127,7 +125,7 @@ static class ProjectSearch
     /// A score above 0 if <paramref name="name"/> matches (case-insensitive), else 0. Substring
     /// matches rank above subsequence ("fuzzy") ones; earlier and tighter matches rank higher.
     /// </summary>
-    static int MatchScore(string search, string name)
+    public static int MatchScore(string search, string name)
     {
         var q = search.ToLowerInvariant();
         var n = name.ToLowerInvariant();

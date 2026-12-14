@@ -6,20 +6,15 @@ junction so edits here take effect without copying files.
 
 | Plugin                                | Keyword | Description                                                                                                                                                                             |
 | ------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [ProjectLauncher](ProjectLauncher/) | `gb`, `zd`, `gz`, `code`, `repo` | C# plugin. Searches project folders and opens them in Windows Terminal with the Git Bash profile (`gb`), Zed (`zd`), both (`gz`) or VS Code (`code`). `repo` lists every git repo with its branch and uncommitted changes, those with uncommitted or unpushed work first; F1 shows its full status and a scrollable diff, including new files. Needs a build. |
+| [ProjectLauncher](ProjectLauncher/) | `gb`, `zd`, `gz`, `code`, `repo`, `wt`, `site` | C# plugin. Searches project folders and opens them in Windows Terminal with the Git Bash profile (`gb`), Zed (`zd`), both (`gz`) or VS Code (`code`). `repo` lists every git repo with its branch and uncommitted changes, those with uncommitted or unpushed work first; F1 shows its full status and a scrollable diff, including new files. `wt` creates a git worktree, and `site` opens your deployed sites. Needs a build. |
 | [TeamClaudeServer](TeamClaudeServer/) | `tcs`   | Runs `teamclaude server` in a Windows Terminal Command Prompt tab.                                                                                                                      |
-| [WorktreeCreator](WorktreeCreator/)   | `wt`    | `wt <repo> <feature>` runs your `wt` bash function for that repo in a new Git Bash tab. F1 lists the repo's existing worktrees and what will be created.                                |
-| [SiteLauncher](SiteLauncher/)         | `site`  | Opens the sites in `_shared/sites.json`, their Vercel deployments, GitHub repos or local checkouts. F1 shows the site's links and its repo's git status.                                |
 | [DevCheatSheet](DevCheatSheet/)       | `cheat` | Searches the Markdown cheat sheets in `DevCheatSheet/sheets/` and your `~/bash_helpers` aliases; Enter copies the command. F1 shows the full description, source and function bodies.   |
 | [SpotifyPlayer](SpotifyPlayer/)   | `spo`   | C# plugin for Spotify Premium: now-playing pane with scrubber and controls, shuffle-play playlists, albums and Liked Songs, pick songs, and an editable Up next queue. Needs a build; see its README. |
 
-Shared code lives in [`_shared/`](_shared/): folder search (`dirsearch.py`), launching terminals
-and editors without console flashes (`launch.py`), git queries
-(`repoinfo.py`), the git-status preview used by `wt` and `site` (`repopreview.py`) and
-the site list (`sites.py` +
-`sites.json`). What has moved to C# and what is next is in [`docs/`](docs/csharp-migration.md).
-Each `main.py` resolves its
-junction back to this repo to import them, so these plugins only work when linked from the repo,
+[`_shared/`](_shared/) holds what is used across plugins: `launch.py`, which starts terminals and
+editors without console flashes for the Python ones, and `sites.json`, the site list for `site`.
+What moved to C# and why is in [`docs/`](docs/csharp-migration.md).
+Each `main.py` resolves its junction back to this repo to import `launch.py`, so the Python plugins only work when linked from the repo,
 not when copied out on their own.
 
 SpotifyPlayer and ProjectLauncher are C# plugins that run inside Flow's own process. To build one,
@@ -28,7 +23,7 @@ SpotifyPlayer and ProjectLauncher are C# plugins that run inside Flow's own proc
 
 The rest use Flow Launcher's Python JSON-RPC protocol and the Python standard library only, so they
 run under the Python configured in Flow Launcher with no `pip install`. The Python versions of `gb`,
-`zd`, `gz`, `code` and `repo` are in the `v1-python` tag.
+`zd`, `gz`, `code`, `repo`, `wt` and `site` are in the `v1-python` tag.
 
 ## Adding a new plugin
 
@@ -92,7 +87,7 @@ copy or reinstall after an edit:
 
 | You change                        | Takes effect                                                                                                                                                     |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `main.py` or `_shared/*.py`       | On the next query, since Flow starts a fresh `python main.py` process for each one. (Not yet confirmed here: edit a `SubTitle` and retype the keyword to check.) |
+| `main.py` or `_shared/launch.py` | On the next query, since Flow starts a fresh `python main.py` process for each one. (Not yet confirmed here: edit a `SubTitle` and retype the keyword to check.) |
 | `plugin.json` (keyword, name, ID) | After restarting Flow Launcher. It is read at startup.                                                                                                           |
 | `Images/app.png`                  | Likely after a restart, since Flow preloads and caches images at startup.                                                                                        |
 | A new plugin folder               | After `./install-links.ps1` and a restart.                                                                                                                       |
@@ -114,13 +109,13 @@ them afresh.
 Git Bash or PowerShell 7.3+:
 
 ```bash
-python SiteLauncher/main.py '{"method": "query", "parameters": [""]}'
+python DevCheatSheet/main.py '{"method": "query", "parameters": [""]}'
 ```
 
 Windows PowerShell 5.1 strips the inner quotes when calling a native program, so they must be escaped:
 
 ```powershell
-python SiteLauncher/main.py '{\"method\": \"query\", \"parameters\": [\"\"]}'
+python DevCheatSheet/main.py '{\"method\": \"query\", \"parameters\": [\"\"]}'
 ```
 
 It should print `{"result": [...]}` with no traceback.
@@ -129,7 +124,6 @@ It should print `{"result": [...]}` with no traceback.
 (Git Bash):
 
 ```bash
-python SiteLauncher/main.py '{"method": "context_menu", "parameters": ["Oligomaster"]}'
 python DevCheatSheet/main.py '{"method": "query", "parameters": ["docker prune"]}'
 python DevCheatSheet/main.py '{"method": "context_menu", "parameters": [["docker system prune", "C:\\path\\to\\docker.md", 12, null]]}'
 ```
@@ -142,7 +136,7 @@ To also test the junction and the `_shared` import, run the plugin through its l
 Plugins folder instead (portable mode shown):
 
 ```powershell
-python "$env:LOCALAPPDATA\FlowLauncher\app-2.1.4\UserData\Plugins\SiteLauncher\main.py" '{\"method\": \"query\", \"parameters\": [\"\"]}'
+python "$env:LOCALAPPDATA\FlowLauncher\app-2.1.4\UserData\Plugins\DevCheatSheet\main.py" '{\"method\": \"query\", \"parameters\": [\"\"]}'
 ```
 
 ## Folder search (`gb`, `zd`, `gz`, `code`)
@@ -152,15 +146,14 @@ python "$env:LOCALAPPDATA\FlowLauncher\app-2.1.4\UserData\Plugins\SiteLauncher\m
   across:
   - every top-level folder in `~/GitHub`;
   - the children of top-level folders that are **not** git repos (containers such as `worktrees`);
-  - the children of repos listed in `DESCEND_INTO` (currently `Undergrad-Course-Work`).
+  - the children of repos listed in `DescendInto` (currently `Undergrad-Course-Work`).
 
   Nothing else inside a repo is searched, so `src`, `node_modules` and similar never show up.
   Second-level results are titled `Parent / Child`. Hidden folders (`.git`, ...) are skipped.
 
 - An existing directory path (`C:\Some\Folder`, `~/Downloads`) is offered as the top result.
 
-The rules are at the top of `ProjectLauncher/src/ProjectLauncher/ProjectSearch.cs`. `wt` and
-`site` use the Python copy in `_shared/dirsearch.py`, so change both.
+The rules are at the top of `ProjectLauncher/src/ProjectLauncher/ProjectSearch.cs`.
 
 `gb` runs `wt.exe -p "Git Bash" -d "<path>"`, so Windows Terminal needs a profile named exactly
 `Git Bash`. `zd` opens the folder with Zed's CLI, and `gz` does both. `code` starts VS Code's
@@ -200,23 +193,33 @@ bash function. Enter opens a Windows Terminal tab in the repo and runs
 `bash -i -l -c 'wt <slug> ...'`, so everything comes from `~/bash_helpers/worktrees.bashrc`.
 The tab stays open afterwards, in the new worktree if it worked. Right Arrow adds
 `--no-code` / `--no-install` variants. If the worktree already exists, Enter opens it in
-Git Bash + Zed instead.
+Git Bash + Zed instead, and Right Arrow has the same actions as in `repo`.
 
 **F1** lists the repo's current branch and existing worktrees with their branches (read from
 `.git/worktrees`, no git call), flagging any whose folder was deleted. On a new worktree it
-also shows the command, folder and branch; on an existing one, that worktree's git status.
+also shows the command, folder and branch.
 
 ## Sites (`site`)
 
 Lists the sites in [`_shared/sites.json`](_shared/sites.json), in file order, searchable by
 name, repo or domain. Enter opens the live URL, or the Vercel deployments link if there is no
-`url` yet. Right Arrow: live site, any extra `links`, Vercel deployments, GitHub repo, and the
-local checkout in Git Bash + Zed. The file format is at the top of
-[`_shared/sites.py`](_shared/sites.py).
+`url` yet (or the GitHub repo if there is neither). Right Arrow: live site, any extra `links`, Vercel deployments, GitHub repo, and the
+local checkout in Git Bash + Zed.
 
-**F1** shows the live URL, extra links, the Vercel link and the local checkout's path and branch.
-Once you type a search it adds the GitHub link and the checkout's full git status; bare `site`
-runs no git.
+`sites.json` has:
+
+- `vercel_team`: the team slug in your Vercel dashboard URLs (`vercel.com/<slug>/...`). Empty means
+  Vercel links go to the repo's GitHub Deployments page instead.
+- `sites`: a list, each with `name`, `repo` (the folder name under `~/GitHub`) and `url` (may be
+  `""`), and optionally:
+  - `vercel`: the Vercel project name if it isn't the lowercased repo name, or `false` to never show
+    a Vercel link;
+  - `vercel_team`: overrides the top-level one, for another team's project;
+  - `links`: `{"label": "url"}`, shown in the Right Arrow menu.
+
+Changes apply on the next search.
+
+**F1** shows the live URL, extra links, Vercel and GitHub links, and the local checkout's path and branch.
 
 ## Cheat sheet (`cheat`)
 
@@ -239,8 +242,8 @@ The sheet format is described in [`DevCheatSheet/sheets/README.md`](DevCheatShee
 ## Icons
 
 `python _tools/make_icons.py` redraws `Images/app.png` for DevCheatSheet,
-WorktreeCreator and SiteLauncher, plus the result icons of SpotifyPlayer and ProjectLauncher's
-`vscode.png` and `repo.png` (128x128 RGBA, standard library only).
+plus the result icons of SpotifyPlayer and ProjectLauncher's `vscode.png`, `repo.png`,
+`worktree.png` and `site.png` (128x128 RGBA, standard library only).
 
 ## TeamClaude server (`tcs`)
 

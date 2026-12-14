@@ -18,10 +18,14 @@ public class Main : IAsyncPlugin, IContextMenu, IResultUpdated
     };
 
     const string RepoKeyword = "repo";
+    const string WorktreeKeyword = "wt";
+    const string SiteKeyword = "site";
 
     PluginInitContext _context = null!;
     RepoList _repos = null!;
     ProjectMenu _menu = null!;
+    WorktreeList _worktrees = null!;
+    SiteList _sites = null!;
 
     public event ResultUpdatedEventHandler? ResultsUpdated;
 
@@ -29,18 +33,28 @@ public class Main : IAsyncPlugin, IContextMenu, IResultUpdated
     {
         _context = context;
         _repos = new RepoList(context.API, update => ResultsUpdated?.Invoke(this, update));
-        _menu = new ProjectMenu(context.API, new Sites(context.CurrentPluginMetadata.PluginDirectory));
+        var sites = new Sites(context.CurrentPluginMetadata.PluginDirectory);
+        _menu = new ProjectMenu(context.API, sites);
+        _worktrees = new WorktreeList(context.API);
+        _sites = new SiteList(context.API, sites);
         return Task.CompletedTask;
     }
 
-    public Task<List<Result>> QueryAsync(Query query, CancellationToken token)
+    // Task.Run: the folder scan is disk I/O and must not run on Flow's UI thread.
+    public Task<List<Result>> QueryAsync(Query query, CancellationToken token) => Task.Run(() => Search(query, token));
+
+    List<Result> Search(Query query, CancellationToken token)
     {
-        // Task.Run: the folder scan is disk I/O and must not run on Flow's UI thread.
-        if (string.Equals(query.ActionKeyword, RepoKeyword, StringComparison.OrdinalIgnoreCase))
-            return Task.Run(() => _repos.Search(query, token));
-        if (Openers.TryGetValue(query.ActionKeyword ?? "", out var opener))
-            return Task.Run(() => ProjectSearch.Search(query.Search).Select(p => ToResult(p, opener)).ToList());
-        return Task.FromResult(new List<Result>());
+        var keyword = query.ActionKeyword ?? "";
+        if (Openers.TryGetValue(keyword, out var opener))
+            return ProjectSearch.Search(query.Search).Select(p => ToResult(p, opener)).ToList();
+        return keyword.ToLowerInvariant() switch
+        {
+            RepoKeyword => _repos.Search(query, token),
+            WorktreeKeyword => _worktrees.Search(query),
+            SiteKeyword => _sites.Search(query.Search),
+            _ => [],
+        };
     }
 
     Result ToResult(Project project, Opener opener) => new()
@@ -53,6 +67,11 @@ public class Main : IAsyncPlugin, IContextMenu, IResultUpdated
         Action = _ => Launcher.TryOpen(_context.API, opener.Open, project.Path),
     };
 
-    public List<Result> LoadContextMenus(Result selectedResult) =>
-        selectedResult.ContextData is string path ? _menu.For(path) : [];
+    public List<Result> LoadContextMenus(Result selectedResult) => selectedResult.ContextData switch
+    {
+        string path => _menu.For(path),
+        NewWorktree tree => _worktrees.Menu(tree),
+        SiteTarget site => _sites.Menu(site),
+        _ => [],
+    };
 }

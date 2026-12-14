@@ -10,6 +10,10 @@ static class Launcher
     /// <summary>The Windows Terminal profile to use; it must exist under exactly this name.</summary>
     const string TerminalProfile = "Git Bash";
 
+    /// <summary>The terminal profile runs this same program.</summary>
+    static readonly string GitBashExe = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Git", "bin", "bash.exe");
+
     static readonly string LocalAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
 
     /// <summary>Zed's CLI; it hands the path to the running Zed app (starting it if needed) and exits.</summary>
@@ -33,6 +37,13 @@ static class Launcher
     }
 
     public static void OpenGitBash(string path) => Start("wt.exe", "-p", TerminalProfile, "-d", path);
+
+    /// <summary>
+    /// Opens a Git Bash tab in path that runs script with ~/.bashrc loaded; args become $1, $2, … in it.
+    /// Keep ";" out of script: wt.exe uses it to separate its own subcommands.
+    /// </summary>
+    public static void RunInGitBash(string path, string script, string[] args) =>
+        Start("wt.exe", ["-p", TerminalProfile, "-d", path, GitBashExe, "-i", "-l", "-c", script, "bash", .. args]);
 
     public static void OpenZed(string path) => StartOrFindOnPath(ZedCli, "zed", path);
 
