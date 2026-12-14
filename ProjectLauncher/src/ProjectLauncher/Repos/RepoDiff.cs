@@ -10,19 +10,28 @@ enum DiffLineKind
 }
 
 /// <summary>Text keeps git's leading "+", "-" or space.</summary>
-readonly record struct DiffLine(DiffLineKind Kind, string Text);
+readonly record struct DiffLine(DiffLineKind Kind, string Text)
+{
+    /// <summary>Minified files can have a single line of a megabyte, which WPF is very slow to wrap.</summary>
+    const int MaxLength = 400;
+
+    public static DiffLine Create(DiffLineKind kind, string text)
+    {
+        text = text.TrimEnd('\r');
+        if (text.Length > MaxLength)
+            text = text[..MaxLength] + "…";
+        return new DiffLine(kind, text.Replace("\t", "    "));
+    }
+}
 
 /// <summary>Path is the new one for a rename, matching <see cref="FileChange.Path"/>.</summary>
 sealed record FileDiff(string Path, IReadOnlyList<DiffLine> Lines);
 
-/// <summary>CutOff means the diff was too large and the files at the end are missing.</summary>
-sealed record RepoDiff(IReadOnlyList<FileDiff> Files, bool CutOff)
+/// <summary>CutOff means the diff was too large and some files are missing; Failed, that git couldn't compare the tracked ones.</summary>
+sealed record RepoDiff(IReadOnlyList<FileDiff> Files, bool CutOff, bool Failed = false)
 {
     /// <summary>Keeps one generated file or lockfile from burying the rest.</summary>
-    const int MaxLinesPerFile = 400;
-
-    /// <summary>Minified files can have a single line of a megabyte, which WPF is very slow to wrap.</summary>
-    const int MaxLineLength = 400;
+    public const int MaxLinesPerFile = 400;
 
     /// <summary>Parses `git diff` output with a/ and b/ prefixes.</summary>
     public static RepoDiff Parse(string output, bool cutOff)
@@ -80,8 +89,7 @@ sealed record RepoDiff(IReadOnlyList<FileDiff> Files, bool CutOff)
                 hidden++;
                 return;
             }
-            text = text.TrimEnd('\r').Replace("\t", "    ");
-            lines.Add(new DiffLine(kind, text.Length > MaxLineLength ? text[..MaxLineLength] + "…" : text));
+            lines.Add(DiffLine.Create(kind, text));
         }
 
         void EndFile()

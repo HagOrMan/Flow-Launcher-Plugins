@@ -66,6 +66,16 @@ static class Git
         return RepoDiff.Parse(cutOff ? output[..(output.LastIndexOf('\n') + 1)] : output, cutOff);
     }
 
+    /// <summary>
+    /// Every untracked file that isn't ignored, including those in untracked folders, which the status
+    /// lists as one entry. Empty if git fails.
+    /// </summary>
+    public static async Task<IReadOnlyList<string>> UntrackedFilesAsync(string path, CancellationToken token)
+    {
+        var output = await RunAsync(path, token, ["ls-files", "--others", "--exclude-standard", "-z"]);
+        return (output ?? "").Split('\0', StringSplitOptions.RemoveEmptyEntries);
+    }
+
     /// <summary>HEAD's commit, or null if there is none.</summary>
     public static async Task<Commit?> LastCommitAsync(string path, CancellationToken token)
     {

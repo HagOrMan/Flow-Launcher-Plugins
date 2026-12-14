@@ -19,39 +19,44 @@ sealed class RepoPanel : UserControl
     /// <summary>The list isn't virtualized, so an enormous one would freeze Flow while it is laid out.</summary>
     const int MaxFiles = 200;
 
-    /// <summary>Diff lines added at a time, as the user scrolls toward the end of what is there.</summary>
+    /// <summary>
+    /// Diff lines added at a time, as the user scrolls toward the end of what is there. A file is
+    /// always added whole, so a chunk can be larger.
+    /// </summary>
     const int DiffChunk = 200;
 
     /// <summary>How close to the end, in pixels, the next chunk is added.</summary>
     const double DiffMargin = 800;
 
+    /// <summary>How far down, in pixels, the button back to the top appears.</summary>
+    const double TopButtonOffset = 100;
+
     // Mid-tones, readable on both light and dark Flow themes.
     static readonly Brush Green = Solid(0x2E, 0xA0, 0x43);
     static readonly Brush Red = Solid(0xE5, 0x53, 0x4B);
     static readonly Brush Yellow = Solid(0xC6, 0x90, 0x26);
-    static readonly Brush Blue = Solid(0x41, 0x84, 0xE4);
+    internal static readonly Brush Blue = Solid(0x41, 0x84, 0xE4);
 
-    static readonly Brush AddedTint = Solid(0x2E, 0xA0, 0x43, 0x30);
-    static readonly Brush RemovedTint = Solid(0xE5, 0x53, 0x4B, 0x30);
-    static readonly Brush HeadingTint = Solid(0x80, 0x80, 0x80, 0x30);
-
-    static readonly FontFamily Mono = new("Cascadia Mono, Consolas");
+    internal static readonly FontFamily Mono = new("Cascadia Mono, Consolas");
 
     readonly Project _repo;
     readonly RepoCache _cache;
     readonly StackPanel _body = new() { Margin = new Thickness(16, 12, 16, 12) };
     readonly ScrollViewer _scroller;
-    readonly Dictionary<string, FrameworkElement> _diffHeadings = [];
+    readonly Border _topButton;
+    readonly List<DiffSection> _sections = [];
+    /// <summary>Files the user has closed; kept here because the sections are rebuilt on every render.</summary>
+    readonly HashSet<string> _closed = [];
     CancellationTokenSource? _loading;
     RepoDiff? _diff;
     /// <summary>The part of the diff not on screen yet.</summary>
-    IEnumerator<FrameworkElement>? _diffRows;
+    IEnumerator<FrameworkElement>? _pending;
 
     public RepoPanel(Project repo, RepoCache cache)
     {
         _repo = repo;
         _cache = cache;
-        Content = _scroller = new ScrollViewer
+        _scroller = new ScrollViewer
         {
             Content = _body,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
@@ -62,8 +67,13 @@ sealed class RepoPanel : UserControl
         {
             // Adding rows changes the extent, which raises this again until the margin is filled.
             if (e.VerticalOffset + e.ViewportHeight + DiffMargin > e.ExtentHeight)
-                AddDiffRows();
+                AddDiffChunk();
+            foreach (var section in _sections)
+                section.Stick(TopOf(section));
+            _topButton!.Visibility = e.VerticalOffset > TopButtonOffset ? Visibility.Visible : Visibility.Collapsed;
         };
+        _topButton = TopButton();
+        Content = new Grid { Children = { _scroller, _topButton } };
         Render(loading: true);
         Loaded += async (_, _) => await LoadAsync();
         Unloaded += (_, _) => _loading?.Cancel();
@@ -79,8 +89,8 @@ sealed class RepoPanel : UserControl
             await Task.Delay(SettleTime, token);
             await Task.Run(() => _cache.LoadDetailsAsync(_repo.Path, token), token);
             Render(loading: true);
-            _diff = HasDiff(_cache.Get(_repo.Path)?.Status)
-                ? await Task.Run(() => Git.DiffAsync(_repo.Path, token), token)
+            _diff = _cache.Get(_repo.Path)?.Status is { } status
+                ? await Task.Run(() => LoadDiffAsync(status, token), token)
                 : null;
             Render(loading: false);
         }
@@ -94,11 +104,28 @@ sealed class RepoPanel : UserControl
         }
     }
 
+    /// <summary>Tracked changes followed by new files; null if there is nothing to show.</summary>
+    async Task<RepoDiff?> LoadDiffAsync(RepoStatus status, CancellationToken token)
+    {
+        var hasTracked = status.Files.Any(f => f.Kind != ChangeKind.Untracked);
+        var tracked = hasTracked
+            ? await Git.DiffAsync(_repo.Path, token)
+            : null;
+        var added = status.Files.Any(f => f.Kind == ChangeKind.Untracked)
+            ? NewFiles.Read(_repo.Path, await Git.UntrackedFilesAsync(_repo.Path, token), token)
+            : null;
+        var diff = new RepoDiff(
+            [.. tracked?.Files ?? [], .. added?.Files ?? []],
+            CutOff: tracked?.CutOff == true || added?.CutOff == true,
+            Failed: hasTracked && tracked is null);
+        return diff.Files.Count > 0 ? diff : null;
+    }
+
     void Render(bool loading)
     {
         _body.Children.Clear();
-        _diffHeadings.Clear();
-        _diffRows = null;
+        _sections.Clear();
+        _pending = null;
         var title = new TextBlock { Text = _repo.Title, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) };
         title.SetResourceReference(StyleProperty, "PreviewItemTitleStyle");
         title.FontSize = 18;
@@ -132,12 +159,8 @@ sealed class RepoPanel : UserControl
             .ThenBy(x => x.file.Path, StringComparer.OrdinalIgnoreCase)
             .ToList();
         AddFiles(files);
-        if (HasDiff(status))
-            AddDiff(files.Select(x => x.file.Path), loading);
+        AddDiff(files.Select(x => x.file.Path), loading);
     }
-
-    /// <summary>Git has nothing to compare an untracked file with.</summary>
-    static bool HasDiff(RepoStatus? status) => status?.Files.Any(f => f.Kind != ChangeKind.Untracked) == true;
 
     static TextBlock BranchLine(RepoStatus status)
     {
@@ -238,7 +261,8 @@ sealed class RepoPanel : UserControl
     void AddFiles(List<(FileChange File, LineCount? Lines)> files)
     {
         AddSeparator();
-        var withDiff = (_diff?.Files ?? []).Select(f => f.Path).ToHashSet();
+        var listed = files.Select(f => f.File.Path).ToHashSet();
+        var withDiff = (_diff?.Files ?? []).Select(f => ListedAs(f.Path, listed)).ToHashSet();
         foreach (var (file, lines) in files.Take(MaxFiles))
         {
             var row = FileRow(file, lines);
@@ -251,7 +275,7 @@ sealed class RepoPanel : UserControl
                 {
                     // Flow drags its window on any mouse press that reaches it.
                     e.Handled = true;
-                    ScrollToDiff(file.Path);
+                    OpenDiff(file.Path);
                 };
             }
             _body.Children.Add(row);
@@ -273,78 +297,140 @@ sealed class RepoPanel : UserControl
         }
         // A file staged as deleted and then recreated is in the status twice.
         var order = fileOrder.Distinct().Select((path, index) => (path, index)).ToDictionary(x => x.path, x => x.index);
-        _diffRows = DiffRows(_diff, order).GetEnumerator();
-        AddDiffRows();
+        _pending = DiffParts(_diff, order).GetEnumerator();
+        AddDiffChunk();
     }
 
-    /// <summary>Adds the next chunk of the diff below what is there; false if there was nothing left.</summary>
-    bool AddDiffRows()
+    /// <summary>
+    /// The entry of the file list that covers a file: its own, or that of an untracked folder it is in
+    /// ("dir/"). Null if there is none.
+    /// </summary>
+    static string? ListedAs(string path, IReadOnlySet<string> listed)
+    {
+        if (listed.Contains(path))
+            return path;
+        for (var slash = path.LastIndexOf('/'); slash > 0; slash = path.LastIndexOf('/', slash - 1))
+        {
+            if (listed.Contains(path[..(slash + 1)]))
+                return path[..(slash + 1)];
+        }
+        return null;
+    }
+
+    /// <summary>Adds the next files of the diff below what is there; false if there was nothing left.</summary>
+    bool AddDiffChunk()
     {
         var added = 0;
-        while (added < DiffChunk && _diffRows?.MoveNext() == true)
+        while (added < DiffChunk && _pending?.MoveNext() == true)
         {
-            _body.Children.Add(_diffRows.Current);
+            _body.Children.Add(_pending.Current);
             added++;
+            if (_pending.Current is not DiffSection section)
+                continue;
+            _sections.Add(section);
+            if (section.IsOpen)
+                added += section.RowCount;
         }
         return added > 0;
     }
 
-    /// <summary>The whole diff, one element per line, with files in the same order as the list above it.</summary>
-    IEnumerable<FrameworkElement> DiffRows(RepoDiff diff, Dictionary<string, int> order)
+    /// <summary>A section per file, in the same order as the list above them, then a note if any are missing.</summary>
+    IEnumerable<FrameworkElement> DiffParts(RepoDiff diff, Dictionary<string, int> order)
     {
-        foreach (var file in diff.Files.OrderBy(f => order.GetValueOrDefault(f.Path, int.MaxValue)))
+        var listed = order.Keys.ToHashSet();
+        foreach (var file in diff.Files.OrderBy(f => ListedAs(f.Path, listed) is { } entry ? order[entry] : int.MaxValue))
         {
-            var heading = Line(new Run(file.Path) { FontWeight = FontWeights.Bold });
-            heading.Background = HeadingTint;
-            heading.Margin = new Thickness(0, 10, 0, 2);
-            heading.Padding = new Thickness(6, 3, 6, 3);
-            _diffHeadings[file.Path] = heading;
-            yield return heading;
-            foreach (var line in file.Lines)
-                yield return DiffRow(line);
+            var section = new DiffSection(file, isOpen: !_closed.Contains(file.Path), ToggleSection);
+            // Scrolling doesn't cover a section that is rebuilt or resized without the pane moving.
+            section.SizeChanged += (_, _) => section.Stick(TopOf(section));
+            yield return section;
         }
+        if (diff.Failed)
+            yield return Line("Git couldn't compare the tracked files with the last commit", opacity: 0.6);
         if (diff.CutOff)
-            yield return Line("The rest of the diff is too large to show", opacity: 0.6);
+            yield return Line("Some changes are too large to show", opacity: 0.6);
     }
 
-    static TextBlock DiffRow(DiffLine line)
+    /// <summary>Where a section starts in the pane, negative if that is above the top edge.</summary>
+    double TopOf(DiffSection section) => section.TranslatePoint(default, _scroller).Y;
+
+    void ToggleSection(DiffSection section)
     {
-        var row = Line(line.Text);
-        row.FontFamily = Mono;
-        row.FontSize = 12;
-        row.LineHeight = 16;
-        row.Margin = default;
-        row.Padding = new Thickness(6, 0, 6, 0);
-        switch (line.Kind)
-        {
-            case DiffLineKind.Added:
-                row.Background = AddedTint;
-                break;
-            case DiffLineKind.Removed:
-                row.Background = RemovedTint;
-                break;
-            case DiffLineKind.Hunk:
-                row.Foreground = Blue;
-                row.Margin = new Thickness(0, 4, 0, 0);
-                break;
-            case DiffLineKind.Note:
-                row.FontStyle = FontStyles.Italic;
-                break;
-        }
-        return row;
+        var startsAbove = TopOf(section) < 0;
+        SetOpen(section, !section.IsOpen);
+        // The rows that filled the pane are gone, so put the closed heading at the top with the next
+        // file under it. Near the end of the diff the files before it fill the pane instead.
+        if (startsAbove)
+            ScrollTo(section);
     }
 
-    void ScrollToDiff(string path)
+    void SetOpen(DiffSection section, bool open)
     {
-        while (!_diffHeadings.ContainsKey(path) && AddDiffRows())
+        section.IsOpen = open;
+        if (open)
+            _closed.Remove(section.Path);
+        else
+            _closed.Add(section.Path);
+    }
+
+    /// <summary>Scrolls to the diff of an entry in the file list, or to the first one in it if it is a folder.</summary>
+    void OpenDiff(string entry)
+    {
+        var listed = new HashSet<string> { entry };
+        DiffSection? section;
+        while ((section = _sections.Find(s => ListedAs(s.Path, listed) is not null)) is null && AddDiffChunk())
         {
         }
-        if (!_diffHeadings.TryGetValue(path, out var heading))
+        if (section is null)
             return;
+        SetOpen(section, true);
+        ScrollTo(section);
+    }
+
+    void ScrollTo(DiffSection section)
+    {
         // Enough below the heading that it can reach the top of the pane.
-        AddDiffRows();
+        AddDiffChunk();
         _scroller.UpdateLayout();
-        _scroller.ScrollToVerticalOffset(heading.TranslatePoint(default, _body).Y);
+        _scroller.ScrollToVerticalOffset(_scroller.VerticalOffset + TopOf(section));
+    }
+
+    Border TopButton()
+    {
+        var button = new Border
+        {
+            Width = 32,
+            Height = 32,
+            CornerRadius = new CornerRadius(16),
+            Background = Blue,
+            // The right margin keeps it clear of the scroll bar.
+            Margin = new Thickness(0, 0, 24, 12),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            Visibility = Visibility.Collapsed,
+            Cursor = Cursors.Hand,
+            ToolTip = "Back to top",
+            Child = new TextBlock
+            {
+                Text = "↑",
+                FontSize = 18,
+                Foreground = Brushes.White,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+        };
+        button.MouseLeftButtonDown += (_, e) =>
+        {
+            e.Handled = true;
+            _scroller.ScrollToTop();
+        };
+        // It lies over the scroll viewer rather than in it, so the wheel has to be passed on.
+        button.MouseWheel += (_, e) =>
+        {
+            e.Handled = true;
+            _scroller.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent });
+        };
+        return button;
     }
 
     static DockPanel FileRow(FileChange file, LineCount? lines)
@@ -392,7 +478,7 @@ sealed class RepoPanel : UserControl
         return row;
     }
 
-    static TextBlock Line(string text, double opacity = 1)
+    internal static TextBlock Line(string text, double opacity = 1)
     {
         var line = Line(new Run(text));
         line.Opacity = opacity;
@@ -400,7 +486,7 @@ sealed class RepoPanel : UserControl
     }
 
     /// <summary>Text styled by the current Flow theme; a theme without this style leaves the default one.</summary>
-    static TextBlock Line(params Inline[] inlines)
+    internal static TextBlock Line(params Inline[] inlines)
     {
         var line = new TextBlock { TextWrapping = TextWrapping.Wrap };
         line.SetResourceReference(StyleProperty, "PreviewItemSubTitleStyle");
@@ -408,7 +494,7 @@ sealed class RepoPanel : UserControl
         return line;
     }
 
-    static Brush Solid(byte r, byte g, byte b, byte alpha = 0xFF)
+    internal static Brush Solid(byte r, byte g, byte b, byte alpha = 0xFF)
     {
         var brush = new SolidColorBrush(Color.FromArgb(alpha, r, g, b));
         brush.Freeze();
