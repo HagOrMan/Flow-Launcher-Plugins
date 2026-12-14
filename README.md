@@ -13,7 +13,7 @@ junction so edits here take effect without copying files.
 
 [`_shared/`](_shared/) holds `launch.py`, which starts terminals and editors without console flashes for the
 Python plugins.
-What moved to C# and why is in [`docs/`](docs/csharp-migration.md).
+How the C# plugins are built, and when to choose C# over Python, is in [`docs/csharp-plugins.md`](docs/csharp-plugins.md).
 Each `main.py` resolves its junction back to this repo to import `launch.py`, so the Python plugins only work when linked from the repo,
 not when copied out on their own.
 
