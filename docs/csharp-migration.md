@@ -3,15 +3,15 @@
 | Step | What                                                                    | State                     |
 | ---- | ----------------------------------------------------------------------- | ------------------------- |
 | 1    | `gb`, `zd`, `gz`, `code` in one plugin, [`ProjectLauncher`](../ProjectLauncher/) | done                      |
-| 2    | `repo` in the same plugin: list, cached git status, actions, basic native preview | written, not yet built |
-| 3    | A scrollable diff in `repo`'s preview                                     | not started               |
+| 2    | `repo` in the same plugin: list, cached git status, actions, basic native preview | done                      |
+| 3    | A scrollable diff in `repo`'s preview                                     | written, not yet built             |
 | 4    | `wt` and `site`, after which the Python copies of shared code can go    | undecided                 |
 
 `cheat` and `tcs` stay in Python. The all-Python version of the repo is the `v1-python` tag; to get
 one plugin back: `git checkout v1-python -- ZedOpener _shared`, then `./install-links.ps1`.
 
 Code: the list is `Repos/RepoList.cs`, the status cache `Repos/RepoCache.cs`, the preview
-`Repos/RepoPanel.cs`, all under `ProjectLauncher/src/ProjectLauncher/`.
+`Repos/RepoPanel.cs` and its diff parser `Repos/RepoDiff.cs`, all under `ProjectLauncher/src/ProjectLauncher/`.
 
 ## 1. Why
 
