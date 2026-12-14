@@ -12,7 +12,7 @@ sealed record Project(string Title, string Path, int Score);
 /// are offered as projects too. Repos in <see cref="DescendInto"/> are the exception: they are
 /// offered themselves and their children are offered as well.
 ///
-/// wt, site and repo use the Python version, _shared/dirsearch.py; keep the rules and scores the same.
+/// wt and site use the Python version, _shared/dirsearch.py; keep the rules and scores the same.
 /// </summary>
 static class ProjectSearch
 {
@@ -49,6 +49,29 @@ static class ProjectSearch
                 .ToList();
         }
 
+        return Matches(search).Take(MaxResults).ToList();
+    }
+
+    /// <summary>
+    /// Like <see cref="Search"/>, but git repos only. An empty search lists every repo, nested ones
+    /// included, alphabetically.
+    /// </summary>
+    public static List<Project> SearchRepos(string search)
+    {
+        search = search.Trim();
+        if (search.Length > 0)
+            return Matches(search).Where(p => IsRepo(p.Path)).Take(MaxResults).ToList();
+        return SearchRoots
+            .SelectMany(root => Candidates(root, search))
+            .Where(p => IsRepo(p.Path))
+            .Select(p => p with { Score = 0 })
+            .OrderBy(p => p.Title, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    /// <summary>Every project matching a non-empty search, best first.</summary>
+    static IEnumerable<Project> Matches(string search)
+    {
         var matches = SearchRoots
             .SelectMany(root => Candidates(root, search))
             .OrderByDescending(p => p.Score)
@@ -59,9 +82,10 @@ static class ProjectSearch
             ? matches
             : matches.Prepend(new Project(Path.GetFileName(direct) is { Length: > 0 } name ? name : direct, direct, DirectPathScore));
 
-        return found.DistinctBy(p => p.Path, StringComparer.OrdinalIgnoreCase).Take(MaxResults).ToList();
+        return found.DistinctBy(p => p.Path, StringComparer.OrdinalIgnoreCase);
     }
 
+    /// <summary>Projects under root whose name matches, unordered. An empty search matches every name.</summary>
     static IEnumerable<Project> Candidates(string root, string search)
     {
         foreach (var path in Subfolders(root))

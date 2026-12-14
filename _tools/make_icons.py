@@ -272,7 +272,6 @@ def site_launcher():
 
 
 ICONS = {
-    "RepoDashboard": repo_dashboard,
     "DevCheatSheet": dev_cheat_sheet,
     "WorktreeCreator": worktree_creator,
     "SiteLauncher": site_launcher,
@@ -482,7 +481,7 @@ SPOTIFY_ICONS = {
 # Plugin -> {file name: layers}. app.png icons from ICONS are added in main().
 ICON_SETS = {
     "SpotifyPlayer/src/SpotifyPlayer": SPOTIFY_ICONS,
-    "ProjectLauncher/src/ProjectLauncher": {"vscode": vscode_opener},
+    "ProjectLauncher/src/ProjectLauncher": {"vscode": vscode_opener, "repo": repo_dashboard},
 }
 
 

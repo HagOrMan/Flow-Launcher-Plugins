@@ -6,9 +6,8 @@ junction so edits here take effect without copying files.
 
 | Plugin                                | Keyword | Description                                                                                                                                                                             |
 | ------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [ProjectLauncher](ProjectLauncher/) | `gb`, `zd`, `gz`, `code` | C# plugin. Searches project folders and opens them in Windows Terminal with the Git Bash profile (`gb`), Zed (`zd`), both (`gz`) or VS Code (`code`). Needs a build. |
+| [ProjectLauncher](ProjectLauncher/) | `gb`, `zd`, `gz`, `code`, `repo` | C# plugin. Searches project folders and opens them in Windows Terminal with the Git Bash profile (`gb`), Zed (`zd`), both (`gz`) or VS Code (`code`). `repo` lists every git repo with its branch and uncommitted changes; F1 shows its full status. Needs a build. |
 | [TeamClaudeServer](TeamClaudeServer/) | `tcs`   | Runs `teamclaude server` in a Windows Terminal Command Prompt tab.                                                                                                                      |
-| [RepoDashboard](RepoDashboard/)       | `repo`  | Lists git repos with branch and uncommitted-change count; opens them in Git Bash + Zed, or (context menu) Git Bash, Zed, VS Code or the GitHub page. F1 shows a colour git-status card. |
 | [WorktreeCreator](WorktreeCreator/)   | `wt`    | `wt <repo> <feature>` runs your `wt` bash function for that repo in a new Git Bash tab. F1 lists the repo's existing worktrees and what will be created.                                |
 | [SiteLauncher](SiteLauncher/)         | `site`  | Opens the sites in `_shared/sites.json`, their Vercel deployments, GitHub repos or local checkouts. F1 shows the site's links and its repo's git status.                                |
 | [DevCheatSheet](DevCheatSheet/)       | `cheat` | Searches the Markdown cheat sheets in `DevCheatSheet/sheets/` and your `~/bash_helpers` aliases; Enter copies the command. F1 shows the full description, source and function bodies.   |
@@ -16,9 +15,9 @@ junction so edits here take effect without copying files.
 
 Shared code lives in [`_shared/`](_shared/): folder search (`dirsearch.py`), launching terminals
 and editors without console flashes (`launch.py`), git queries
-(`repoinfo.py`), the git-status preview used by `repo`, `wt` and `site` (`repopreview.py`), the
-persistent-process protocol used by `repo` (`flowrpc.py`) and the site list (`sites.py` +
-`sites.json`). Plans for a C# version of `repo` are in [`docs/`](docs/csharp-migration.md).
+(`repoinfo.py`), the git-status preview used by `wt` and `site` (`repopreview.py`) and
+the site list (`sites.py` +
+`sites.json`). What has moved to C# and what is next is in [`docs/`](docs/csharp-migration.md).
 Each `main.py` resolves its
 junction back to this repo to import them, so these plugins only work when linked from the repo,
 not when copied out on their own.
@@ -29,7 +28,7 @@ SpotifyPlayer and ProjectLauncher are C# plugins that run inside Flow's own proc
 
 The rest use Flow Launcher's Python JSON-RPC protocol and the Python standard library only, so they
 run under the Python configured in Flow Launcher with no `pip install`. The Python versions of `gb`,
-`zd`, `gz` and `code` are in the `v1-python` tag.
+`zd`, `gz`, `code` and `repo` are in the `v1-python` tag.
 
 ## Adding a new plugin
 
@@ -101,6 +100,10 @@ copy or reinstall after an edit:
 To restart, type `Restart Flow Launcher` in Flow, or quit it from the tray and start it again.
 `Reload Plugin Data` refreshes plugin data without a full restart.
 
+Flow saves each plugin's keywords in its own settings, and most likely prefers those over
+`plugin.json`. After adding a keyword to an already linked plugin, give it a new `ID` so Flow reads
+them afresh.
+
 - Flow runs whatever is checked out. If you switch to a branch with a half-finished plugin, that
   is what Flow runs.
 - A plugin that crashes doesn't show an error in Flow; it just returns no results. If a keyword
@@ -126,7 +129,7 @@ It should print `{"result": [...]}` with no traceback.
 (Git Bash):
 
 ```bash
-python RepoDashboard/main.py '{"method": "context_menu", "parameters": ["C:\\Users\\me\\GitHub\\Some-Repo"]}'
+python SiteLauncher/main.py '{"method": "context_menu", "parameters": ["Oligomaster"]}'
 python DevCheatSheet/main.py '{"method": "query", "parameters": ["docker prune"]}'
 python DevCheatSheet/main.py '{"method": "context_menu", "parameters": [["docker system prune", "C:\\path\\to\\docker.md", 12, null]]}'
 ```
@@ -156,7 +159,7 @@ python "$env:LOCALAPPDATA\FlowLauncher\app-2.1.4\UserData\Plugins\SiteLauncher\m
 
 - An existing directory path (`C:\Some\Folder`, `~/Downloads`) is offered as the top result.
 
-The rules are at the top of `ProjectLauncher/src/ProjectLauncher/ProjectSearch.cs`. `repo`, `wt` and
+The rules are at the top of `ProjectLauncher/src/ProjectLauncher/ProjectSearch.cs`. `wt` and
 `site` use the Python copy in `_shared/dirsearch.py`, so change both.
 
 `gb` runs `wt.exe -p "Git Bash" -d "<path>"`, so Windows Terminal needs a profile named exactly
@@ -166,48 +169,19 @@ The rules are at the top of `ProjectLauncher/src/ProjectLauncher/ProjectSearch.c
 ## Repo dashboard (`repo`)
 
 Same search as above, but only git repos are listed, and an empty query lists every repo
-(nested ones like `worktrees / ...` included), alphabetically. For the top 5 results, the
-subtitle is `branch [↑ahead ↓behind] • N uncommitted changes | clean • path`, from one
-`git status --porcelain=v2 --branch` per repo, run in parallel; the rest show only their path.
-Ahead/behind compare against the last fetch; nothing is fetched.
+(nested ones like `worktrees / ...` included). The subtitle is
+`branch [↑ahead ↓behind] • N uncommitted changes | clean • path`. Ahead/behind compare against the
+last fetch; nothing is fetched.
 
-**F1** opens the preview pane: a colour card with branch and sync state, staged / modified /
-untracked counts, last commit, fetch age, stashes and the changed files. Once you
-type a search (`repo a`, not bare `repo`), it also shows line counts (`git diff HEAD --numstat`)
-and the last commit, at two more git calls per repo.
+The list appears at once with the last known status. Repos not checked in the last 10 seconds are
+re-checked with `git status` in the background, and the list updates if anything changed. Ctrl+R
+re-checks straight away. Git never runs unless you are using `repo`.
 
-Settings (Flow → Settings → Plugins → Repo Dashboard, from `RepoDashboard/SettingsTemplate.yaml`):
-
-- **Results with git status** (default 5): how many of the top results run git. 0 turns git off.
-- **Reuse git results for** (default 10 s): a repo's status is reused for this long instead of
-  running git again. 0 always re-runs git.
-- **Preview style**: `image` (the card, an SVG written to `%TEMP%\flow-repo-preview`) or `text`
-  (plain text under the title).
-
-### Persistent process (`python_v2`)
-
-Unlike the other plugins, `repo` is `"Language": "python_v2"` in its `plugin.json`: Flow starts
-one `pythonw.exe` for it and keeps it running, talking JSON-RPC over stdin/stdout
-([`_shared/flowrpc.py`](_shared/flowrpc.py)). That skips Python's startup on every keystroke and
-lets git results be reused between keystrokes.
-
-- **Code changes need a Flow restart.** Edits to `RepoDashboard/` or `_shared/` are not picked
-  up by the running process. (Flow 2.1.4's "reload plugin data" most likely does not restart a
-  v2 plugin correctly; restart Flow instead.)
-- **Errors** go to `%TEMP%\flow-repo-dashboard.log`, since Flow does not show a v2 plugin's stderr.
-- **Fallback:** set `"Language": "python"` in `RepoDashboard/plugin.json` and restart Flow to go
-  back to one process per keystroke. `main.py` supports both.
-- **From the command line:** `python RepoDashboard/main.py '{"method":"query","parameters":["flow"]}'`
-  runs the per-keystroke mode. To exercise the persistent mode, pipe it one request per line:
-
-  ```bash
-  printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' \
-    '{"jsonrpc":"2.0","id":2,"method":"query","params":[{"search":"flow"},{}]}' \
-    '{"jsonrpc":"2.0","id":3,"method":"close"}' | python RepoDashboard/main.py
-  ```
+**F1** opens the preview pane: branch and sync state, staged / modified / untracked counts, line
+totals, last commit, fetch age, stashes and the changed files with their line counts.
 
 - **Enter**: open in Git Bash + Zed (same as `gz`).
-- **Right Arrow**: Git Bash + Zed, Git Bash, Zed, VS Code, or Open Remote URL (the `origin`
+- **Right Arrow** (also on `gb`, `zd`, `gz` and `code` results): Git Bash + Zed, Git Bash, Zed, VS Code, or Open Remote URL (the `origin`
   remote turned into an `https://` URL; shows "No 'origin' remote" if there isn't one). Then,
   when they apply:
   - **Open Live Site**, if the repo has a `url` in `_shared/sites.json`.
@@ -264,9 +238,9 @@ The sheet format is described in [`DevCheatSheet/sheets/README.md`](DevCheatShee
 
 ## Icons
 
-`python _tools/make_icons.py` redraws `Images/app.png` for RepoDashboard, DevCheatSheet,
+`python _tools/make_icons.py` redraws `Images/app.png` for DevCheatSheet,
 WorktreeCreator and SiteLauncher, plus the result icons of SpotifyPlayer and ProjectLauncher's
-`vscode.png` (128x128 RGBA, standard library only).
+`vscode.png` and `repo.png` (128x128 RGBA, standard library only).
 
 ## TeamClaude server (`tcs`)
 

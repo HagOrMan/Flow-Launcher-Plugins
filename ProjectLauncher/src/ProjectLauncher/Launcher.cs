@@ -1,9 +1,10 @@
 using System.Diagnostics;
 using System.IO;
+using Flow.Launcher.Plugin;
 
 namespace ProjectLauncher;
 
-/// <summary>Opens a folder in a terminal or editor. Every method throws if the program can't be started.</summary>
+/// <summary>Opens a folder in a terminal or editor. The Open methods throw if the program can't be started.</summary>
 static class Launcher
 {
     /// <summary>The Windows Terminal profile to use; it must exist under exactly this name.</summary>
@@ -16,6 +17,20 @@ static class Launcher
 
     /// <summary>Code.exe forwards a folder to an already-running VS Code; code.cmd would add a cmd.exe in between.</summary>
     static readonly string VSCodeExe = Path.Combine(LocalAppData, "Programs", "Microsoft VS Code", "Code.exe");
+
+    /// <summary>A result's action: runs <paramref name="open"/>, reporting a failure in Flow. Always hides Flow.</summary>
+    public static bool TryOpen(IPublicAPI api, Action<string> open, string path)
+    {
+        try
+        {
+            open(path);
+        }
+        catch (Exception e)
+        {
+            api.ShowMsgError($"Couldn't open {Path.GetFileName(path)}", e.Message);
+        }
+        return true;
+    }
 
     public static void OpenGitBash(string path) => Start("wt.exe", "-p", TerminalProfile, "-d", path);
 

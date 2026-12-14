@@ -1,15 +1,16 @@
 {
-  "ID": "E97B2FCB-0B28-4993-91CA-3BEF4F2FED99",
+  "ID": "C4D003D3-0B88-4F83-B77C-B826577604D4",
   "ActionKeywords": [
     "gb",
     "zd",
     "gz",
-    "code"
+    "code",
+    "repo"
   ],
   "Name": "Project Launcher",
-  "Description": "Search project folders and open them in Git Bash (gb), Zed (zd), both (gz) or VS Code (code).",
+  "Description": "Open project folders in Git Bash (gb), Zed (zd), both (gz) or VS Code (code), and see every repo's git status (repo).",
   "Author": "Local",
-  "Version": "1.0.0",
+  "Version": "1.1.0",
   "Language": "csharp",
   "Website": "https://github.com",
   "IcoPath": "Images\\app.png",
