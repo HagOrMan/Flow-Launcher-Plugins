@@ -3,7 +3,7 @@ using System.Windows.Controls;
 using Flow.Launcher.Plugin;
 using ProjectLauncher.Repos;
 
-namespace ProjectLauncher;
+namespace ProjectLauncher.Sites;
 
 /// <summary>A site with what was found for it on this machine. Checkout is its local repo's path.</summary>
 sealed record SiteTarget(Site Site, string? Checkout, string? Remote, string? Vercel);
@@ -12,7 +12,7 @@ sealed record SiteTarget(Site Site, string? Checkout, string? Remote, string? Ve
 /// `site`: opens the sites in sites.json. `site up`: the same list, with whether each one answers; it
 /// appears at once and goes to Flow again through <paramref name="push"/> as the answers come in.
 /// </summary>
-sealed class SiteList(IPublicAPI api, Sites sites, RepoCache cache, Action<ResultUpdatedEventArgs> push)
+sealed class SiteList(IPublicAPI api, SiteConfig sites, RepoCache cache, Action<ResultUpdatedEventArgs> push)
 {
     const string Icon = @"Images\site.png";
     const string UpCommand = "up";
@@ -56,7 +56,7 @@ sealed class SiteList(IPublicAPI api, Sites sites, RepoCache cache, Action<Resul
     {
         var checkout = checkouts.GetValueOrDefault(site.Repo ?? "");
         var remote = checkout is null ? null : RepoFiles.RemoteWebUrl(checkout);
-        return new SiteTarget(site, checkout, remote, Sites.VercelUrl(site, checkout, remote));
+        return new SiteTarget(site, checkout, remote, SiteConfig.VercelUrl(site, checkout, remote));
     }
 
     List<Result> CheckUp(Query query, List<(SiteTarget Target, int Score)> found, CancellationToken token)

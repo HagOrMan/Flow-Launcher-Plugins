@@ -2,7 +2,7 @@ using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace ProjectLauncher;
+namespace ProjectLauncher.Sites;
 
 /// <summary>One entry of sites.json. The README's "Sites" section documents the format.</summary>
 sealed class Site
@@ -25,7 +25,7 @@ sealed class Site
 }
 
 /// <summary>Deployed sites, from ProjectLauncher/sites.json in this repo. Git ignores that file, as the list is private.</summary>
-sealed class Sites
+sealed class SiteConfig
 {
     sealed class SitesFile
     {
@@ -39,7 +39,7 @@ sealed class Sites
     /// <summary>Where the list is read from.</summary>
     public string FilePath { get; }
 
-    public Sites(string pluginDirectory)
+    public SiteConfig(string pluginDirectory)
     {
         // Flow's plugin folder is a junction to <repo>\ProjectLauncher\bin\plugin.
         var built = new DirectoryInfo(pluginDirectory).ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? pluginDirectory;

@@ -3,7 +3,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Http;
 
-namespace ProjectLauncher;
+namespace ProjectLauncher.Sites;
 
 enum SiteHealth
 {

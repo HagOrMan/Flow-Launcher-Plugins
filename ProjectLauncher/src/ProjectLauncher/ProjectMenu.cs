@@ -1,10 +1,11 @@
 using Flow.Launcher.Plugin;
 using ProjectLauncher.Repos;
+using ProjectLauncher.Sites;
 
 namespace ProjectLauncher;
 
 /// <summary>The context menu (Right Arrow) of a project folder, whichever keyword found it.</summary>
-sealed class ProjectMenu(IPublicAPI api, Sites sites)
+sealed class ProjectMenu(IPublicAPI api, SiteConfig sites)
 {
     const string Icon = @"Images\repo.png";
 

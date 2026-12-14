@@ -4,7 +4,7 @@ using System.Windows.Controls;
 using Flow.Launcher.Plugin;
 using ProjectLauncher.Repos;
 
-namespace ProjectLauncher;
+namespace ProjectLauncher.Worktrees;
 
 /// <summary>A worktree that `wt` would create: the main checkout's path, the feature's slug and the new folder.</summary>
 sealed record NewWorktree(string Repo, string Slug, string Target);

@@ -1,5 +1,7 @@
 using Flow.Launcher.Plugin;
 using ProjectLauncher.Repos;
+using ProjectLauncher.Sites;
+using ProjectLauncher.Worktrees;
 
 namespace ProjectLauncher;
 
@@ -36,7 +38,7 @@ public class Main : IAsyncPlugin, IContextMenu, IResultUpdated
         var cache = new RepoCache();
         void Push(ResultUpdatedEventArgs update) => ResultsUpdated?.Invoke(this, update);
         _repos = new RepoList(context.API, cache, Push);
-        var sites = new Sites(context.CurrentPluginMetadata.PluginDirectory);
+        var sites = new SiteConfig(context.CurrentPluginMetadata.PluginDirectory);
         _menu = new ProjectMenu(context.API, sites);
         _worktrees = new WorktreeList(context.API, cache);
         _sites = new SiteList(context.API, sites, cache, Push);

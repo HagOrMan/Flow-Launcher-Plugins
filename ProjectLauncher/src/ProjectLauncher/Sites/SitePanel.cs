@@ -6,7 +6,7 @@ using Flow.Launcher.Plugin;
 using ProjectLauncher.Repos;
 using static ProjectLauncher.Ui;
 
-namespace ProjectLauncher;
+namespace ProjectLauncher.Sites;
 
 /// <summary>
 /// The F1 preview of a site: whether it is up (`site up` only), buttons for its pages, and what the local

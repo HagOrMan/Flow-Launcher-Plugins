@@ -6,7 +6,7 @@ using System.Windows.Media;
 using ProjectLauncher.Repos;
 using static ProjectLauncher.Ui;
 
-namespace ProjectLauncher;
+namespace ProjectLauncher.Worktrees;
 
 /// <summary>
 /// The F1 preview of `wt`: the repo's worktrees and their state and, once a feature name is typed, what

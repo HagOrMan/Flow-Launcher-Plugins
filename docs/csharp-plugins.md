@@ -32,6 +32,10 @@ MyPlugin/
   bin/plugin/              build output, which is what Flow loads
 ```
 
+In ProjectLauncher, the files behind `repo`, `site` and `wt` each have a folder and namespace (`Repos/`, `Sites/`,
+`Worktrees/`), and shared code stays at the top level. Don't give a class the same name as one of those
+namespaces: C# reads the name as the namespace.
+
 In the `.csproj`, copied from an existing plugin:
 
 - `TargetFramework` matches the runtime Flow ships with (`net9.0-windows10.0.19041.0` for Flow 2.1.4).
