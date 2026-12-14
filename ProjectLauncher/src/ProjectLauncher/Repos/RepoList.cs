@@ -12,11 +12,18 @@ sealed class RepoList(IPublicAPI api, Action<ResultUpdatedEventArgs> push)
     /// <summary>How often a long refresh (many repos, first use) sends what it has so far.</summary>
     static readonly TimeSpan PushInterval = TimeSpan.FromMilliseconds(300);
 
+    /// <summary>Flow sorts by score and raises that of results picked often; this stays well above such a raise.</summary>
+    const int AttentionScore = 5000;
+
     readonly RepoCache _cache = new();
 
     public List<Result> Search(Query query, CancellationToken token)
     {
         var repos = ProjectSearch.SearchRepos(query.Search);
+        // Ordered by the last known status, and not again when fresh ones arrive: rows must not move
+        // while the user is picking one.
+        if (string.IsNullOrWhiteSpace(query.Search))
+            repos = AttentionFirst(repos);
         // Ctrl+R asks for current data.
         var maxAge = query.IsReQuery ? TimeSpan.Zero : RepoCache.MaxAge;
         var stale = repos.Where(r => _cache.IsStale(r.Path, maxAge)).ToList();
@@ -25,6 +32,13 @@ sealed class RepoList(IPublicAPI api, Action<ResultUpdatedEventArgs> push)
             _ = PushUpdatesAsync(query, repos, subtitles, stale.Select(r => _cache.RefreshAsync(r.Path)).ToList(), token);
         return ToResults(repos, subtitles);
     }
+
+    /// <summary>Moves repos with uncommitted or unpushed work to the front, otherwise keeping the order.</summary>
+    List<Project> AttentionFirst(List<Project> repos) =>
+        repos
+            .Select(r => _cache.Get(r.Path)?.Status?.NeedsAttention == true ? r with { Score = AttentionScore } : r)
+            .OrderByDescending(r => r.Score)
+            .ToList();
 
     async Task PushUpdatesAsync(Query query, List<Project> repos, List<string> shown, List<Task> refreshes, CancellationToken token)
     {

@@ -29,6 +29,9 @@ sealed record RepoDetails(Dictionary<string, LineCount> Lines, Commit? LastCommi
 /// <summary>Upstream is null without one; Sync is null when there is no upstream or it is gone.</summary>
 sealed record RepoStatus(string Branch, string? Upstream, SyncState? Sync, IReadOnlyList<FileChange> Files)
 {
+    /// <summary>Has uncommitted changes, or commits its upstream doesn't have.</summary>
+    public bool NeedsAttention => Files.Count > 0 || Sync is { Ahead: > 0 };
+
     /// <summary>"main ↑1 ↓2 • 3 uncommitted changes".</summary>
     public string Summary
     {
