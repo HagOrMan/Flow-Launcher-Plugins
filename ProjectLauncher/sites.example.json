@@ -1,0 +1,19 @@
+{
+  "vercel_team": "",
+  "sites": [
+    {
+      "name": "My Site",
+      "repo": "my-site",
+      "url": "https://www.example.com"
+    },
+    {
+      "name": "Shop",
+      "repo": "shop-frontend",
+      "url": "https://shop.example.com",
+      "vercel": false,
+      "links": {
+        "Admin": "https://shop.example.com/admin"
+      }
+    }
+  ]
+}

@@ -18,6 +18,7 @@ sealed class RepoCache
 
     readonly ConcurrentDictionary<string, Entry> _entries = new(StringComparer.OrdinalIgnoreCase);
     readonly ConcurrentDictionary<string, RepoDetails> _details = new(StringComparer.OrdinalIgnoreCase);
+    readonly ConcurrentDictionary<string, BranchGap?> _gaps = new(StringComparer.OrdinalIgnoreCase);
     readonly ConcurrentDictionary<string, Lazy<Task>> _running = new(StringComparer.OrdinalIgnoreCase);
     readonly SemaphoreSlim _gate = new(MaxConcurrentStatus);
 
@@ -26,6 +27,9 @@ sealed class RepoCache
 
     /// <summary>The last details loaded, however old, or null if there are none yet.</summary>
     public RepoDetails? GetDetails(string path) => _details.GetValueOrDefault(path);
+
+    /// <summary>The last gap loaded, however old; false if none has been. A loaded gap is null if there is nothing to compare with.</summary>
+    public bool TryGetGap(string path, out BranchGap? gap) => _gaps.TryGetValue(path, out gap);
 
     public bool IsStale(string path, TimeSpan maxAge) =>
         Get(path) is not { } entry || DateTime.UtcNow - entry.TakenAt >= maxAge;
@@ -66,5 +70,13 @@ sealed class RepoCache
             : Task.FromResult(new Dictionary<string, LineCount>());
         await Task.WhenAll(commit, lines);
         _details[path] = new RepoDetails(await lines, await commit, RepoFiles.LastFetch(path), RepoFiles.StashCount(path));
+    }
+
+    /// <summary>Loads the status, if it is stale, and the gap. Cancelling kills git.</summary>
+    public async Task LoadGapAsync(string path, CancellationToken token)
+    {
+        if (IsStale(path, MaxAge))
+            await RefreshAsync(path).WaitAsync(token);
+        _gaps[path] = await Git.GapAsync(path, token);
     }
 }

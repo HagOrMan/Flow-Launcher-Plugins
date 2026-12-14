@@ -85,6 +85,38 @@ static class Git
     }
 
     /// <summary>
+    /// The remote's default branch as of the last fetch, e.g. "origin/main", or null if there is none.
+    /// Finds the same one as the `wt` function in worktrees.bashrc.
+    /// </summary>
+    public static async Task<string?> DefaultBranchAsync(string path, CancellationToken token)
+    {
+        var head = await RunAsync(path, token, ["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"]);
+        if (head?.Trim() is { Length: > 0 } branch)
+            return branch;
+        foreach (var candidate in new[] { "origin/main", "origin/master" })
+        {
+            if (await RunAsync(path, token, ["rev-parse", "--verify", "--quiet", candidate]) is not null)
+                return candidate;
+        }
+        return null;
+    }
+
+    public static async Task<bool> BranchExistsAsync(string path, string branch, CancellationToken token) =>
+        await RunAsync(path, token, ["show-ref", "--verify", "--quiet", $"refs/heads/{branch}"]) is not null;
+
+    /// <summary>How HEAD compares with the remote's default branch; null if there is none or git fails.</summary>
+    public static async Task<BranchGap?> GapAsync(string path, CancellationToken token)
+    {
+        if (await DefaultBranchAsync(path, token) is not { } main)
+            return null;
+        var output = await RunAsync(path, token, ["rev-list", "--left-right", "--count", $"{main}...HEAD"]);
+        var counts = (output ?? "").Trim().Split('\t');
+        return counts.Length == 2 && int.TryParse(counts[0], out var behind) && int.TryParse(counts[1], out var ahead)
+            ? new BranchGap(main, ahead, behind)
+            : null;
+    }
+
+    /// <summary>
     /// Git's stdout, or null if it fails, times out or is missing. Cancelling kills git and throws.
     /// Git is also stopped once it has written maxChars, and what it wrote so far is returned.
     /// </summary>

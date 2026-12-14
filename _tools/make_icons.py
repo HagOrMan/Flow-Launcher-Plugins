@@ -271,6 +271,26 @@ def site_launcher():
     ]
 
 
+def glowing(draw):
+    """The icon a little smaller, inside a bright ring that fades outwards: Enter will do something."""
+    k = 0.82
+
+    def shrink(sdf):
+        return lambda x, y: sdf(64 + (x - 64) / k, 64 + (y - 64) / k) * k
+
+    tile = shrink(BACKGROUND)
+    red, green, blue, _ = hex_rgba("#3DDC84")
+
+    def glow(x, y):
+        # Solid for the first 5px outside the tile, then fading out over the next 11.
+        fade = max(0.0, min(1.0, 1 - (tile(x, y) - 5) / 11))
+        return (red, green, blue, fade)
+
+    def layers():
+        return [(rounded(tile, 16), glow)] + [(shrink(sdf), color) for sdf, color in draw()]
+    return layers
+
+
 ICONS = {
     "DevCheatSheet": dev_cheat_sheet,
 }
@@ -483,6 +503,7 @@ ICON_SETS = {
         "vscode": vscode_opener,
         "repo": repo_dashboard,
         "worktree": worktree_creator,
+        "worktree-ready": glowing(worktree_creator),
         "site": site_launcher,
     },
 }

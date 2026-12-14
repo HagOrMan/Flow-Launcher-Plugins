@@ -6,13 +6,13 @@ junction so edits here take effect without copying files.
 
 | Plugin                                | Keyword | Description                                                                                                                                                                             |
 | ------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [ProjectLauncher](ProjectLauncher/) | `gb`, `zd`, `gz`, `code`, `repo`, `wt`, `site` | C# plugin. Searches project folders and opens them in Windows Terminal with the Git Bash profile (`gb`), Zed (`zd`), both (`gz`) or VS Code (`code`). `repo` lists every git repo with its branch and uncommitted changes, those with uncommitted or unpushed work first; F1 shows its full status and a scrollable diff, including new files. `wt` creates a git worktree, and `site` opens your deployed sites. Needs a build. |
+| [ProjectLauncher](ProjectLauncher/) | `gb`, `zd`, `gz`, `code`, `repo`, `wt`, `site` | C# plugin. Searches project folders and opens them in Windows Terminal with the Git Bash profile (`gb`), Zed (`zd`), both (`gz`) or VS Code (`code`). `repo` lists every git repo with its branch and uncommitted changes, those with uncommitted or unpushed work first; F1 shows its full status and a scrollable diff, including new files. `wt` creates a git worktree, `site` opens your deployed sites and `site up` checks that they answer. Needs a build. |
 | [TeamClaudeServer](TeamClaudeServer/) | `tcs`   | Runs `teamclaude server` in a Windows Terminal Command Prompt tab.                                                                                                                      |
 | [DevCheatSheet](DevCheatSheet/)       | `cheat` | Searches the Markdown cheat sheets in `DevCheatSheet/sheets/` and your `~/bash_helpers` aliases; Enter copies the command. F1 shows the full description, source and function bodies.   |
 | [SpotifyPlayer](SpotifyPlayer/)   | `spo`   | C# plugin for Spotify Premium: now-playing pane with scrubber and controls, shuffle-play playlists, albums and Liked Songs, pick songs, and an editable Up next queue. Needs a build; see its README. |
 
-[`_shared/`](_shared/) holds what is used across plugins: `launch.py`, which starts terminals and
-editors without console flashes for the Python ones, and `sites.json`, the site list for `site`.
+[`_shared/`](_shared/) holds `launch.py`, which starts terminals and editors without console flashes for the
+Python plugins.
 What moved to C# and why is in [`docs/`](docs/csharp-migration.md).
 Each `main.py` resolves its junction back to this repo to import `launch.py`, so the Python plugins only work when linked from the repo,
 not when copied out on their own.
@@ -177,7 +177,7 @@ totals, last commit, fetch age, stashes and the changed files with their line co
 - **Right Arrow** (also on `gb`, `zd`, `gz` and `code` results): Git Bash + Zed, Git Bash, Zed, VS Code, or Open Remote URL (the `origin`
   remote turned into an `https://` URL; shows "No 'origin' remote" if there isn't one). Then,
   when they apply:
-  - **Open Live Site**, if the repo has a `url` in `_shared/sites.json`.
+  - **Open Live Site**, if the repo has a `url` in `ProjectLauncher/sites.json`.
   - **Open Vercel Deployments**, if the repo has a `vercel.json` or `next.config.*` (or a
     `vercel` entry in `sites.json`). With `vercel_team` set in `sites.json` this opens
     `vercel.com/<team>/<project>`, where the project is the lowercased repo name unless the site
@@ -187,26 +187,38 @@ totals, last commit, fetch age, stashes and the changed files with their line co
 
 ## Worktrees (`wt`)
 
-`wt <repo> <feature name>`: the first word searches repos (main checkouts only), the rest is the
-feature name, previewed as `~/GitHub/worktrees/<repo>-<slug>` with the same slug rules as the
-bash function. Enter opens a Windows Terminal tab in the repo and runs
+`wt` alone lists every repo (main checkouts only). `wt <repo> <feature name>`: the first word
+searches repos, the rest is the feature name, previewed as `~/GitHub/worktrees/<repo>-<slug>` with
+the same slug rules as the bash function. Enter opens a Windows Terminal tab in the repo and runs
 `bash -i -l -c 'wt <slug> ...'`, so everything comes from `~/bash_helpers/worktrees.bashrc`.
 The tab stays open afterwards, in the new worktree if it worked. Right Arrow adds
 `--no-code` / `--no-install` variants. If the worktree already exists, Enter opens it in
 Git Bash + Zed instead, and Right Arrow has the same actions as in `repo`.
 
-**F1** lists the repo's current branch and existing worktrees with their branches (read from
-`.git/worktrees`, no git call), flagging any whose folder was deleted. On a new worktree it
-also shows the command, folder and branch.
+A glowing icon means Enter creates or opens something. Without the glow, Enter only fills in the
+repo's name, or does nothing because the feature name is still to be typed.
+
+**F1** shows:
+
+- on a repo: its current branch and its worktrees, each with its branch, uncommitted changes and last
+  commit, flagging any whose folder was deleted;
+- on a new worktree: the branch and what it starts from, what gets copied and installed, and a
+  warning if the branch already exists or is checked out somewhere, then the repo's worktrees;
+- on an existing worktree: the same as in `repo`, diff included.
 
 ## Sites (`site`)
 
-Lists the sites in [`_shared/sites.json`](_shared/sites.json), in file order, searchable by
+Lists the sites in `ProjectLauncher/sites.json`, in file order, searchable by
 name, repo or domain. Enter opens the live URL, or the Vercel deployments link if there is no
 `url` yet (or the GitHub repo if there is neither). Right Arrow: live site, any extra `links`, Vercel deployments, GitHub repo, and the
 local checkout in Git Bash + Zed.
 
-`sites.json` has:
+`site up [name]` is the same list with whether each site answers and how fast, e.g. `Up, 240 ms`,
+`Error 500` or `No answer in 10 s`. It asks once you pause typing and stops when you type on; a
+result is kept for 30 seconds, and Ctrl+R asks again. This is the only command here that uses the network.
+
+`sites.json` is ignored by git, as the list is private. Start from
+[`sites.example.json`](ProjectLauncher/sites.example.json), and keep your own backup. It has:
 
 - `vercel_team`: the team slug in your Vercel dashboard URLs (`vercel.com/<slug>/...`). Empty means
   Vercel links go to the repo's GitHub Deployments page instead.
@@ -219,7 +231,9 @@ local checkout in Git Bash + Zed.
 
 Changes apply on the next search.
 
-**F1** shows the live URL, extra links, Vercel and GitHub links, and the local checkout's path and branch.
+**F1** shows the same links as buttons, then what isn't live yet: commits and uncommitted files in the
+local checkout that aren't on the remote's default branch. It assumes that pushing to that branch is
+what deploys the site, and compares with the last fetch.
 
 ## Cheat sheet (`cheat`)
 
@@ -243,7 +257,7 @@ The sheet format is described in [`DevCheatSheet/sheets/README.md`](DevCheatShee
 
 `python _tools/make_icons.py` redraws `Images/app.png` for DevCheatSheet,
 plus the result icons of SpotifyPlayer and ProjectLauncher's `vscode.png`, `repo.png`,
-`worktree.png` and `site.png` (128x128 RGBA, standard library only).
+`worktree.png`, `worktree-ready.png` and `site.png` (128x128 RGBA, standard library only).
 
 ## TeamClaude server (`tcs`)
 

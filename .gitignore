@@ -22,3 +22,6 @@ bin/
 obj/
 *.user
 TestResults/
+
+# The private site list for `site`; sites.example.json shows the format
+ProjectLauncher/sites.json

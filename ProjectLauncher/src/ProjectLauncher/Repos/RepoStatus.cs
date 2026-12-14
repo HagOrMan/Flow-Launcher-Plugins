@@ -19,6 +19,9 @@ sealed record FileChange(ChangeKind Kind, string Code, string Path)
 
 sealed record SyncState(int Ahead, int Behind);
 
+/// <summary>HEAD's commits that Main, the remote's default branch, doesn't have (Ahead), and the reverse (Behind).</summary>
+sealed record BranchGap(string Main, int Ahead, int Behind);
+
 sealed record LineCount(int? Added, int? Deleted);
 
 sealed record Commit(string Hash, string Subject, string Age);

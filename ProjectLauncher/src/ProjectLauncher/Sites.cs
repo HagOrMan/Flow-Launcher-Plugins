@@ -24,7 +24,7 @@ sealed class Site
     [JsonIgnore] public string? LiveUrl => string.IsNullOrWhiteSpace(Url) ? null : Url;
 }
 
-/// <summary>Deployed sites, from this repo's _shared/sites.json.</summary>
+/// <summary>Deployed sites, from ProjectLauncher/sites.json in this repo. Git ignores that file, as the list is private.</summary>
 sealed class Sites
 {
     sealed class SitesFile
@@ -36,13 +36,14 @@ sealed class Sites
     /// <summary>Files whose presence in a repo's root suggests it deploys to Vercel.</summary>
     static readonly string[] VercelMarkers = ["vercel.json", "next.config.js", "next.config.mjs", "next.config.ts"];
 
-    readonly string _file;
+    /// <summary>Where the list is read from.</summary>
+    public string FilePath { get; }
 
     public Sites(string pluginDirectory)
     {
         // Flow's plugin folder is a junction to <repo>\ProjectLauncher\bin\plugin.
         var built = new DirectoryInfo(pluginDirectory).ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? pluginDirectory;
-        _file = Path.GetFullPath(Path.Combine(built, "..", "..", "..", "_shared", "sites.json"));
+        FilePath = Path.GetFullPath(Path.Combine(built, "..", "..", "sites.json"));
     }
 
     /// <summary>Every site, in the file's order; none if the file can't be read.</summary>
@@ -54,7 +55,7 @@ sealed class Sites
         SitesFile? data;
         try
         {
-            data = JsonSerializer.Deserialize<SitesFile>(File.ReadAllText(_file));
+            data = JsonSerializer.Deserialize<SitesFile>(File.ReadAllText(FilePath));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
         {

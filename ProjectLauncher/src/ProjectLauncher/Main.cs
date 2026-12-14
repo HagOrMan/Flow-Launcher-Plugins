@@ -32,11 +32,14 @@ public class Main : IAsyncPlugin, IContextMenu, IResultUpdated
     public Task InitAsync(PluginInitContext context)
     {
         _context = context;
-        _repos = new RepoList(context.API, update => ResultsUpdated?.Invoke(this, update));
+        // One cache, so a repo checked for one keyword is already known to the others.
+        var cache = new RepoCache();
+        void Push(ResultUpdatedEventArgs update) => ResultsUpdated?.Invoke(this, update);
+        _repos = new RepoList(context.API, cache, Push);
         var sites = new Sites(context.CurrentPluginMetadata.PluginDirectory);
         _menu = new ProjectMenu(context.API, sites);
-        _worktrees = new WorktreeList(context.API);
-        _sites = new SiteList(context.API, sites);
+        _worktrees = new WorktreeList(context.API, cache);
+        _sites = new SiteList(context.API, sites, cache, Push);
         return Task.CompletedTask;
     }
 
@@ -52,7 +55,7 @@ public class Main : IAsyncPlugin, IContextMenu, IResultUpdated
         {
             RepoKeyword => _repos.Search(query, token),
             WorktreeKeyword => _worktrees.Search(query),
-            SiteKeyword => _sites.Search(query.Search),
+            SiteKeyword => _sites.Search(query, token),
             _ => [],
         };
     }

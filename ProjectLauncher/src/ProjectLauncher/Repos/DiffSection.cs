@@ -1,9 +1,8 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
-using System.Windows.Input;
 using System.Windows.Media;
-using static ProjectLauncher.Repos.RepoPanel;
+using static ProjectLauncher.Ui;
 
 namespace ProjectLauncher.Repos;
 
@@ -33,14 +32,8 @@ sealed class DiffSection : StackPanel
         _heading.Background = HeadingTint;
         _heading.Margin = default;
         _heading.Padding = new Thickness(6, 3, 6, 3);
-        _heading.Cursor = Cursors.Hand;
         _heading.RenderTransform = _shift;
-        _heading.MouseLeftButtonDown += (_, e) =>
-        {
-            // Flow drags its window on any mouse press that reaches it.
-            e.Handled = true;
-            onHeadingClick(this);
-        };
+        OnClick(_heading, () => onHeadingClick(this));
         foreach (var line in file.Lines)
             _rows.Children.Add(Row(line));
         Children.Add(_heading);

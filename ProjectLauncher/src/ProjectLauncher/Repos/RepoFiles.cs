@@ -128,6 +128,10 @@ static class RepoFiles
             .Max();
     }
 
+    /// <summary>The patterns in .worktreeinclude: ignored files that `wt` copies into a new worktree.</summary>
+    public static List<string> WorktreeIncludes(string path) =>
+        Lines(Path.Combine(path, ".worktreeinclude")).Where(line => line.Length > 0 && !line.StartsWith('#')).ToList();
+
     static string? FirstLine(string file) => Lines(file).FirstOrDefault()?.Trim();
 
     static string[] Lines(string file)

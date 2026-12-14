@@ -4,6 +4,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
+using static ProjectLauncher.Ui;
 
 namespace ProjectLauncher.Repos;
 
@@ -11,11 +12,8 @@ namespace ProjectLauncher.Repos;
 /// The F1 preview of a repo: branch, change counts, line totals, last commit, changed files and their diff.
 /// It shows whatever is cached at once, then loads the rest while it is on screen.
 /// </summary>
-sealed class RepoPanel : UserControl
+sealed class RepoPanel : PreviewPane
 {
-    /// <summary>Holding an arrow key creates a panel per repo; only one the user stops on should run git.</summary>
-    static readonly TimeSpan SettleTime = TimeSpan.FromMilliseconds(120);
-
     /// <summary>The list isn't virtualized, so an enormous one would freeze Flow while it is laid out.</summary>
     const int MaxFiles = 200;
 
@@ -31,23 +29,12 @@ sealed class RepoPanel : UserControl
     /// <summary>How far down, in pixels, the button back to the top appears.</summary>
     const double TopButtonOffset = 100;
 
-    // Mid-tones, readable on both light and dark Flow themes.
-    static readonly Brush Green = Solid(0x2E, 0xA0, 0x43);
-    static readonly Brush Red = Solid(0xE5, 0x53, 0x4B);
-    static readonly Brush Yellow = Solid(0xC6, 0x90, 0x26);
-    internal static readonly Brush Blue = Solid(0x41, 0x84, 0xE4);
-
-    internal static readonly FontFamily Mono = new("Cascadia Mono, Consolas");
-
     readonly Project _repo;
     readonly RepoCache _cache;
-    readonly StackPanel _body = new() { Margin = new Thickness(16, 12, 16, 12) };
-    readonly ScrollViewer _scroller;
     readonly Border _topButton;
     readonly List<DiffSection> _sections = [];
     /// <summary>Files the user has closed; kept here because the sections are rebuilt on every render.</summary>
     readonly HashSet<string> _closed = [];
-    CancellationTokenSource? _loading;
     RepoDiff? _diff;
     /// <summary>The part of the diff not on screen yet.</summary>
     IEnumerator<FrameworkElement>? _pending;
@@ -56,14 +43,7 @@ sealed class RepoPanel : UserControl
     {
         _repo = repo;
         _cache = cache;
-        _scroller = new ScrollViewer
-        {
-            Content = _body,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            // Clicking the pane must not take the keyboard away from Flow's search box.
-            Focusable = false,
-        };
-        _scroller.ScrollChanged += (_, e) =>
+        Scroller.ScrollChanged += (_, e) =>
         {
             // Adding rows changes the extent, which raises this again until the margin is filled.
             if (e.VerticalOffset + e.ViewportHeight + DiffMargin > e.ExtentHeight)
@@ -73,35 +53,18 @@ sealed class RepoPanel : UserControl
             _topButton!.Visibility = e.VerticalOffset > TopButtonOffset ? Visibility.Visible : Visibility.Collapsed;
         };
         _topButton = TopButton();
-        Content = new Grid { Children = { _scroller, _topButton } };
+        Content = new Grid { Children = { Scroller, _topButton } };
         Render(loading: true);
-        Loaded += async (_, _) => await LoadAsync();
-        Unloaded += (_, _) => _loading?.Cancel();
     }
 
-    async Task LoadAsync()
+    protected override async Task LoadAsync(CancellationToken token)
     {
-        _loading?.Cancel();
-        _loading = new CancellationTokenSource();
-        var token = _loading.Token;
-        try
-        {
-            await Task.Delay(SettleTime, token);
-            await Task.Run(() => _cache.LoadDetailsAsync(_repo.Path, token), token);
-            Render(loading: true);
-            _diff = _cache.Get(_repo.Path)?.Status is { } status
-                ? await Task.Run(() => LoadDiffAsync(status, token), token)
-                : null;
-            Render(loading: false);
-        }
-        catch (OperationCanceledException)
-        {
-            // The user moved on to another result.
-        }
-        catch (Exception e)
-        {
-            _body.Children.Add(Line(new Run($"Couldn't load git details: {e.Message}") { Foreground = Red }));
-        }
+        await Task.Run(() => _cache.LoadDetailsAsync(_repo.Path, token), token);
+        Render(loading: true);
+        _diff = _cache.Get(_repo.Path)?.Status is { } status
+            ? await Task.Run(() => LoadDiffAsync(status, token), token)
+            : null;
+        Render(loading: false);
     }
 
     /// <summary>Tracked changes followed by new files; null if there is nothing to show.</summary>
@@ -123,31 +86,28 @@ sealed class RepoPanel : UserControl
 
     void Render(bool loading)
     {
-        _body.Children.Clear();
+        Body.Children.Clear();
         _sections.Clear();
         _pending = null;
-        var title = new TextBlock { Text = _repo.Title, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) };
-        title.SetResourceReference(StyleProperty, "PreviewItemTitleStyle");
-        title.FontSize = 18;
-        _body.Children.Add(title);
+        Body.Children.Add(Title(_repo.Title));
 
         var entry = _cache.Get(_repo.Path);
         if (entry?.Status is not { } status)
         {
-            _body.Children.Add(Line(entry is null && loading ? "Loading git status…" : "git status failed"));
-            _body.Children.Add(Line(_repo.Path, opacity: 0.6));
+            Body.Children.Add(Line(entry is null && loading ? "Loading git status…" : "git status failed"));
+            Body.Children.Add(Line(_repo.Path, opacity: 0.6));
             return;
         }
         var details = _cache.GetDetails(_repo.Path);
 
-        _body.Children.Add(BranchLine(status));
-        _body.Children.Add(Tiles(status));
+        Body.Children.Add(BranchLine(status));
+        Body.Children.Add(Tiles(status));
         if (status.Files.Count == 0)
-            _body.Children.Add(Line(new Run("Working tree clean") { Foreground = Green }));
+            Body.Children.Add(Line(new Run("Working tree clean") { Foreground = Green }));
         if (details is not null)
             AddDetails(details, hasChanges: status.Files.Count > 0);
         else if (loading)
-            _body.Children.Add(Line("Loading line counts and last commit…", opacity: 0.6));
+            Body.Children.Add(Line("Loading line counts and last commit…", opacity: 0.6));
         if (status.Files.Count == 0)
             return;
 
@@ -227,17 +187,17 @@ sealed class RepoPanel : UserControl
         // The cached counts can be from before a commit that the newer status already reflects.
         if (hasChanges && added + deleted > 0)
         {
-            _body.Children.Add(Line(
+            Body.Children.Add(Line(
                 new Run($"+{added}") { Foreground = Green, FontWeight = FontWeights.Bold },
                 new Run($" −{deleted}") { Foreground = Red, FontWeight = FontWeights.Bold },
                 new Run($" in {Phrase.Count(details.Lines.Count, "file")}")));
             var bar = new Grid { Height = 5, Margin = new Thickness(0, 2, 0, 6) };
             AddBarPart(bar, added, Green);
             AddBarPart(bar, deleted, Red);
-            _body.Children.Add(bar);
+            Body.Children.Add(bar);
         }
 
-        _body.Children.Add(details.LastCommit is { } commit
+        Body.Children.Add(details.LastCommit is { } commit
             ? Line(new Run(commit.Hash) { Foreground = Yellow, FontFamily = Mono }, new Run($"  {commit.Subject}"))
             : Line("No commits yet"));
 
@@ -247,7 +207,7 @@ sealed class RepoPanel : UserControl
         facts.Add(details.Fetched is { } fetched ? $"fetched {Phrase.Ago(DateTime.UtcNow - fetched)}" : "never fetched");
         if (details.Stashes > 0)
             facts.Add(Phrase.Count(details.Stashes, "stash", "stashes"));
-        _body.Children.Add(Line(string.Join(" • ", facts), opacity: 0.7));
+        Body.Children.Add(Line(string.Join(" • ", facts), opacity: 0.7));
     }
 
     static void AddBarPart(Grid bar, int lines, Brush color)
@@ -260,7 +220,7 @@ sealed class RepoPanel : UserControl
 
     void AddFiles(List<(FileChange File, LineCount? Lines)> files)
     {
-        AddSeparator();
+        Body.Children.Add(Divider());
         var listed = files.Select(f => f.File.Path).ToHashSet();
         var withDiff = (_diff?.Files ?? []).Select(f => ListedAs(f.Path, listed)).ToHashSet();
         foreach (var (file, lines) in files.Take(MaxFiles))
@@ -270,29 +230,20 @@ sealed class RepoPanel : UserControl
             {
                 // Without a background only the text itself would be clickable.
                 row.Background = Brushes.Transparent;
-                row.Cursor = Cursors.Hand;
-                row.MouseLeftButtonDown += (_, e) =>
-                {
-                    // Flow drags its window on any mouse press that reaches it.
-                    e.Handled = true;
-                    OpenDiff(file.Path);
-                };
+                OnClick(row, () => OpenDiff(file.Path));
             }
-            _body.Children.Add(row);
+            Body.Children.Add(row);
         }
         if (files.Count > MaxFiles)
-            _body.Children.Add(Line($"… and {files.Count - MaxFiles} more", opacity: 0.6));
+            Body.Children.Add(Line($"… and {files.Count - MaxFiles} more", opacity: 0.6));
     }
-
-    void AddSeparator() =>
-        _body.Children.Add(new Border { Height = 1, Background = Brushes.Gray, Opacity = 0.4, Margin = new Thickness(0, 10, 0, 6) });
 
     void AddDiff(IEnumerable<string> fileOrder, bool loading)
     {
-        AddSeparator();
+        Body.Children.Add(Divider());
         if (_diff is null)
         {
-            _body.Children.Add(Line(loading ? "Loading diff…" : "No diff available", opacity: 0.6));
+            Body.Children.Add(Line(loading ? "Loading diff…" : "No diff available", opacity: 0.6));
             return;
         }
         // A file staged as deleted and then recreated is in the status twice.
@@ -323,7 +274,7 @@ sealed class RepoPanel : UserControl
         var added = 0;
         while (added < DiffChunk && _pending?.MoveNext() == true)
         {
-            _body.Children.Add(_pending.Current);
+            Body.Children.Add(_pending.Current);
             added++;
             if (_pending.Current is not DiffSection section)
                 continue;
@@ -352,7 +303,7 @@ sealed class RepoPanel : UserControl
     }
 
     /// <summary>Where a section starts in the pane, negative if that is above the top edge.</summary>
-    double TopOf(DiffSection section) => section.TranslatePoint(default, _scroller).Y;
+    double TopOf(DiffSection section) => section.TranslatePoint(default, Scroller).Y;
 
     void ToggleSection(DiffSection section)
     {
@@ -391,8 +342,8 @@ sealed class RepoPanel : UserControl
     {
         // Enough below the heading that it can reach the top of the pane.
         AddDiffChunk();
-        _scroller.UpdateLayout();
-        _scroller.ScrollToVerticalOffset(_scroller.VerticalOffset + TopOf(section));
+        Scroller.UpdateLayout();
+        Scroller.ScrollToVerticalOffset(Scroller.VerticalOffset + TopOf(section));
     }
 
     Border TopButton()
@@ -408,7 +359,6 @@ sealed class RepoPanel : UserControl
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Bottom,
             Visibility = Visibility.Collapsed,
-            Cursor = Cursors.Hand,
             ToolTip = "Back to top",
             Child = new TextBlock
             {
@@ -419,16 +369,12 @@ sealed class RepoPanel : UserControl
                 VerticalAlignment = VerticalAlignment.Center,
             },
         };
-        button.MouseLeftButtonDown += (_, e) =>
-        {
-            e.Handled = true;
-            _scroller.ScrollToTop();
-        };
+        OnClick(button, Scroller.ScrollToTop);
         // It lies over the scroll viewer rather than in it, so the wheel has to be passed on.
         button.MouseWheel += (_, e) =>
         {
             e.Handled = true;
-            _scroller.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent });
+            Scroller.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent });
         };
         return button;
     }
@@ -476,28 +422,5 @@ sealed class RepoPanel : UserControl
         row.Children.Add(delta);
         row.Children.Add(name);
         return row;
-    }
-
-    internal static TextBlock Line(string text, double opacity = 1)
-    {
-        var line = Line(new Run(text));
-        line.Opacity = opacity;
-        return line;
-    }
-
-    /// <summary>Text styled by the current Flow theme; a theme without this style leaves the default one.</summary>
-    internal static TextBlock Line(params Inline[] inlines)
-    {
-        var line = new TextBlock { TextWrapping = TextWrapping.Wrap };
-        line.SetResourceReference(StyleProperty, "PreviewItemSubTitleStyle");
-        line.Inlines.AddRange(inlines);
-        return line;
-    }
-
-    internal static Brush Solid(byte r, byte g, byte b, byte alpha = 0xFF)
-    {
-        var brush = new SolidColorBrush(Color.FromArgb(alpha, r, g, b));
-        brush.Freeze();
-        return brush;
     }
 }

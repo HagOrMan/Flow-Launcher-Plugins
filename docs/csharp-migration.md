@@ -6,16 +6,16 @@
 | 2    | `repo` in the same plugin: list, cached git status, actions, basic native preview | done                      |
 | 3    | A scrollable diff in `repo`'s preview                                     | done                      |
 | 3b   | New files in the diff, sticky headings that close a file, back-to-top button | done                      |
-| 4    | `wt` and `site` in the same plugin, with plain text previews                 | written, not yet built    |
-| 5    | Native previews for `wt` and `site`                                       | to be designed            |
+| 4    | `wt` and `site` in the same plugin                                           | done                      |
+| 5    | Native previews for `wt` and `site`, `site up`, and the glow on `wt` icons | written, not yet built    |
 
 `cheat` and `tcs` stay in Python. The all-Python version of the repo is the `v1-python` tag; to get
-one plugin back: `git checkout v1-python -- ZedOpener _shared`, then `./install-links.ps1`.
+one plugin back: `git checkout v1-python -- ZedOpener _shared ':(exclude)_shared/sites.json'`, then `./install-links.ps1`.
 
 Code: the list is `Repos/RepoList.cs`, the status cache `Repos/RepoCache.cs`, the preview
 `Repos/RepoPanel.cs` with a `Repos/DiffSection.cs` per
 file, the diff parser `Repos/RepoDiff.cs` and untracked files `Repos/NewFiles.cs`, all under `ProjectLauncher/src/ProjectLauncher/`.
-`wt` is `WorktreeList.cs` and `site` is `SiteList.cs`, with `Sites.cs` reading `_shared/sites.json`.
+`wt` is `WorktreeList.cs` and `site` is `SiteList.cs`, with `Sites.cs` reading `ProjectLauncher/sites.json` and `SiteChecker.cs` behind `site up`. Their previews are `WorktreePanel.cs` and `SitePanel.cs`; `PreviewPane.cs` is the base of all three.
 
 ## 1. Why
 
